@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Search } from "lucide-react";
 import { MemRoomsDatabase } from "@/types/synapse";
 
 interface MemRoomsExplorerProps {
@@ -16,6 +16,14 @@ interface MemRoomsExplorerProps {
   isMutating: boolean;
 }
 
+const SERIF_FONT = {
+  fontFamily: '"Fraunces", "Instrument Serif", Georgia, serif',
+};
+
+const BODY_FONT = {
+  fontFamily: '"Inter", ui-sans-serif, system-ui, -apple-system, sans-serif',
+};
+
 export function MemRoomsExplorer({
   db,
   onIngestEmail,
@@ -26,9 +34,17 @@ export function MemRoomsExplorer({
   const [selectedRoomId, setSelectedRoomId] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [showIngest, setShowIngest] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"reset" | "clear" | null>(
+    null
+  );
   const [from, setFrom] = useState("alex@partner.io");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+
+  const activeRoom = useMemo(
+    () => db.rooms.find((r) => r.id === selectedRoomId) ?? null,
+    [db.rooms, selectedRoomId]
+  );
 
   const visibleShards = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -65,198 +81,328 @@ export function MemRoomsExplorer({
     setShowIngest(false);
   };
 
+  const handleConfirmedAction = async () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action === "reset") {
+      await onResetDb(true);
+    } else if (action === "clear") {
+      await onResetDb(false);
+    }
+  };
+
+  const inputClass =
+    "w-full rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-3 py-2 text-xs text-[#1C1A17] placeholder-[#6B655A]/70 outline-none transition-colors focus:border-[#1C1A17]";
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-8 py-10">
-      <div className="mx-auto w-full max-w-xl">
-        <div>
-          <h1 className="font-serif text-4xl text-ink">Rooms</h1>
-          <p className="mt-3 text-sm leading-relaxed text-quiet">
-            Mail is turned into short notes. The full emails are not kept.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-5">
+    <div
+      style={BODY_FONT}
+      className="flex h-full flex-col overflow-y-auto bg-[#F2EEE6] px-6 py-10 text-[#1C1A17] sm:px-10 sm:py-12"
+    >
+      <div className="mx-auto w-full max-w-2xl">
+        {/* Page Header */}
+        <header className="border-b border-[#DCD5C7] pb-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
+                Memory
+              </p>
+              <h1
+                style={SERIF_FONT}
+                className="mt-1.5 text-3xl font-normal tracking-tight text-[#1C1A17]"
+              >
+                All your memories, sorted into quiet rooms.
+              </h1>
+              <p className="mt-2 text-sm text-[#6B655A]">
+                Synapse pulls out the important names, dates, and facts from
+                your messages and groups them by topic.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <button
               type="button"
               onClick={() => setShowIngest((v) => !v)}
-              className="btn"
+              className="font-medium text-[#1C1A17] underline decoration-[#DCD5C7] underline-offset-4 transition-colors hover:decoration-[#1C1A17]"
             >
-              Try an email
+              {showIngest ? "Close note box" : "Add a note or email"}
             </button>
-            <button
-              type="button"
-              disabled={isMutating}
-              onClick={() => void onResetDb(true)}
-              className="btn-quiet disabled:opacity-40"
+
+            <div className="flex items-center gap-4 text-[#6B655A]">
+              {confirmAction ? (
+                <span className="flex items-center gap-3">
+                  <span>
+                    {confirmAction === "reset"
+                      ? "Reset to sample notes?"
+                      : "Clear all notes?"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => void handleConfirmedAction()}
+                    className="font-medium text-[#1C1A17] underline decoration-[#DCD5C7] underline-offset-4 hover:decoration-[#1C1A17] disabled:opacity-50"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction(null)}
+                    className="hover:text-[#1C1A17]"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => setConfirmAction("reset")}
+                    className="transition-colors hover:text-[#1C1A17] disabled:opacity-50"
+                  >
+                    Reset samples
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => setConfirmAction("clear")}
+                    className="transition-colors hover:text-[#1C1A17] disabled:opacity-50"
+                  >
+                    Clear all
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {showIngest && (
+            <form
+              onSubmit={handleIngest}
+              className="mt-5 space-y-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4"
             >
-              Restore samples
-            </button>
-            <button
-              type="button"
-              disabled={isMutating}
-              onClick={() => void onResetDb(false)}
-              className="btn-quiet disabled:opacity-40"
-            >
-              Clear all
-            </button>
+              <div className="text-xs font-medium text-[#1C1A17]">
+                Save a message into memory
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  placeholder="From (e.g. alex@acme.com)"
+                  className={inputClass}
+                />
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Subject (e.g. Friday study plan)"
+                  className={inputClass}
+                />
+              </div>
+              <textarea
+                rows={4}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Paste a message or type a short note here..."
+                className={inputClass}
+                required
+              />
+              <div className="flex justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowIngest(false)}
+                  className="text-xs text-[#6B655A] hover:text-[#1C1A17]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isMutating}
+                  className="rounded-[7px] bg-[#1C1A17] px-4 py-1.5 text-xs font-medium text-[#FAF7F1] transition-colors hover:bg-[#33302A] disabled:opacity-50"
+                >
+                  {isMutating ? "Saving..." : "Save to Memory"}
+                </button>
+              </div>
+            </form>
+          )}
+        </header>
+
+        {/* Search */}
+        <div className="border-b border-[#DCD5C7] py-6">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B655A]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search notes, names, or dates..."
+              className="w-full rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] py-2 pl-9 pr-4 text-sm text-[#1C1A17] placeholder-[#6B655A]/70 outline-none transition-colors focus:border-[#1C1A17]"
+            />
           </div>
         </div>
 
-        {showIngest && (
-          <form onSubmit={handleIngest} className="mt-10 space-y-3">
-            <div className="text-sm text-ink">Paste an email. We will keep a short note.</div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                type="text"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                placeholder="From"
-                className="field"
-              />
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Subject"
-                className="field"
-              />
-            </div>
-            <textarea
-              rows={4}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Paste the email here."
-              className="field"
-              required
-            />
-            <div className="flex items-center gap-5">
-              <button
-                type="submit"
-                disabled={isMutating}
-                className="btn"
-              >
-                {isMutating ? "Saving" : "Save note"}
-              </button>
+        {/* Rooms List */}
+        <section className="border-b border-[#DCD5C7] py-6">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
+              Rooms ({db.rooms.length})
+            </span>
+            {selectedRoomId !== "all" && (
               <button
                 type="button"
-                onClick={() => setShowIngest(false)}
-                className="btn-quiet"
+                onClick={() => setSelectedRoomId("all")}
+                className="text-xs text-[#6B655A] underline decoration-[#DCD5C7] underline-offset-4 hover:text-[#1C1A17] hover:decoration-[#1C1A17]"
               >
-                Cancel
+                Show all rooms
               </button>
-            </div>
-          </form>
-        )}
-
-        <div className="mt-12">
-          <div className="text-[11px] tracking-wide text-quiet">
-            01 · Rooms ({db.rooms.length})
+            )}
           </div>
-          <div className="mt-2 border-t border-line">
+
+          <div className="divide-y divide-[#DCD5C7] border-t border-[#DCD5C7]">
             <button
               type="button"
               onClick={() => setSelectedRoomId("all")}
-              className={`flex w-full items-baseline justify-between border-b border-line py-4 text-left ${
-                selectedRoomId === "all" ? "text-ink" : "text-quiet"
+              className={`flex w-full items-baseline justify-between gap-4 px-2 py-3.5 text-left transition-colors ${
+                selectedRoomId === "all"
+                  ? "bg-[#EBE5D9]/60"
+                  : "hover:bg-[#FAF7F1]/70"
               }`}
             >
-              <span>
-                <span className="mr-3 text-[11px]">All</span>
-                Every room
+              <span
+                style={SERIF_FONT}
+                className="text-lg font-normal text-[#1C1A17]"
+              >
+                All rooms
               </span>
-              <span className="text-[11px]">{db.shards.length}</span>
+              <span className="shrink-0 text-xs text-[#6B655A]">
+                {db.shards.length} {db.shards.length === 1 ? "item" : "items"}
+              </span>
             </button>
 
-            {db.rooms.map((room) => (
-              <button
-                key={room.id}
-                type="button"
-                onClick={() => setSelectedRoomId(room.id)}
-                className={`block w-full border-b border-line py-4 text-left ${
-                  selectedRoomId === room.id ? "text-ink" : "text-quiet"
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm">{room.name}</span>
-                  <span className="text-[11px]">{room.shardIds.length}</span>
-                </div>
-                <div className="mt-1 text-[11px] text-quiet">
-                  {room.keywords.slice(0, 6).join(" · ")}
-                </div>
-                {room.linkedRoomIds.length > 0 && (
-                  <div className="mt-1 text-[11px] text-quiet">
-                    Linked: {room.linkedRoomIds.join(", ")}
+            {db.rooms.map((room) => {
+              const isSelected = selectedRoomId === room.id;
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  onClick={() => setSelectedRoomId(room.id)}
+                  className={`flex w-full items-baseline justify-between gap-4 px-2 py-3.5 text-left transition-colors ${
+                    isSelected
+                      ? "bg-[#EBE5D9]/60"
+                      : "hover:bg-[#FAF7F1]/70"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div
+                      style={SERIF_FONT}
+                      className="text-lg font-normal text-[#1C1A17]"
+                    >
+                      {room.name}
+                    </div>
+                    {room.keywords.length > 0 && (
+                      <div className="mt-0.5 truncate text-[11px] font-normal text-[#6B655A]">
+                        {room.keywords.slice(0, 6).join(" · ")}
+                      </div>
+                    )}
                   </div>
-                )}
-              </button>
-            ))}
+                  <span className="shrink-0 text-xs text-[#6B655A]">
+                    {room.shardIds.length}{" "}
+                    {room.shardIds.length === 1 ? "item" : "items"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </section>
 
-        <div className="mt-10">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search notes"
-            className="field"
-          />
-        </div>
-
-        <div className="mt-8">
-          <div className="text-[11px] tracking-wide text-quiet">02 · Notes</div>
-          <div className="mt-2 border-t border-line">
-            {visibleShards.map((shard) => (
-              <div key={shard.id} className="border-b border-line py-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="text-[11px] text-quiet">
-                    {shard.roomIds.map((rid) => `room:${rid}`).join(" · ")}
-                    {" · "}
-                    {shard.timeAnchor}
-                    {" · "}
-                    {shard.source.channel}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void onDeleteShard(shard.id)}
-                    className="text-quiet hover:text-ink"
-                    aria-label="Delete memory shard"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="mt-2 text-sm text-ink">{shard.tie}</div>
-                <p className="mt-1 text-sm leading-relaxed text-quiet">
-                  {shard.fact}
-                </p>
-
-                <div className="mt-3 text-[11px] leading-relaxed text-quiet">
-                  {shard.subjects.map((s) => `subject: ${s}`).join(" · ")}
-                  {shard.subjects.length > 0 && shard.objects.length > 0
-                    ? " · "
-                    : ""}
-                  {shard.objects.map((o) => `object: ${o}`).join(" · ")}
-                  {(shard.subjects.length > 0 || shard.objects.length > 0) &&
-                  shard.nouns.length > 0
-                    ? " · "
-                    : ""}
-                  {shard.nouns.map((n) => `#${n}`).join(" · ")}
-                </div>
-
-                {(shard.source.from || shard.source.subject) && (
-                  <div className="mt-3 text-[11px] text-quiet">
-                    From {shard.source.from} — {shard.source.subject}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {visibleShards.length === 0 && (
-              <div className="border-b border-line py-10 text-sm text-quiet">
-                Nothing here yet.
-              </div>
-            )}
+        {/* Opened Room Notes */}
+        <section className="py-8">
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2
+              style={SERIF_FONT}
+              className="text-xl font-normal text-[#1C1A17]"
+            >
+              {activeRoom ? activeRoom.name : "All notes"}
+            </h2>
+            <span className="text-xs text-[#6B655A]">
+              {visibleShards.length}{" "}
+              {visibleShards.length === 1 ? "note" : "notes"}
+            </span>
           </div>
-        </div>
+
+          {visibleShards.length === 0 ? (
+            <div className="rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-6 text-sm text-[#6B655A]">
+              {search.trim()
+                ? "Nothing matches your search right now."
+                : "This room is empty right now. Connect Gmail or add a note to fill it up."}
+            </div>
+          ) : (
+            <div className="divide-y divide-[#DCD5C7] rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1]">
+              {visibleShards.map((shard) => {
+                const detailTags = [
+                  ...shard.subjects.map((s) => `subject: ${s}`),
+                  ...shard.objects.map((o) => `object: ${o}`),
+                  ...shard.nouns.map((n) => `token: ${n}`),
+                ];
+
+                return (
+                  <article key={shard.id} className="p-5">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="text-[11px] font-normal text-[#6B655A]">
+                        {shard.timeAnchor}
+                        {shard.roomIds.length > 0
+                          ? ` · ${shard.roomIds.join(", ")}`
+                          : ""}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteShard(shard.id)}
+                        className="text-[11px] text-[#6B655A] transition-colors hover:text-[#1C1A17]"
+                        aria-label="Remove note"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                    <h3
+                      style={SERIF_FONT}
+                      className="mt-2 text-lg font-normal text-[#1C1A17]"
+                    >
+                      {shard.tie}
+                    </h3>
+
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#1C1A17]/90">
+                      {shard.fact}
+                    </p>
+
+                    {(detailTags.length > 0 ||
+                      shard.source.from ||
+                      shard.source.subject) && (
+                      <div className="mt-3 space-y-1 text-[11px] font-normal text-[#6B655A]">
+                        {detailTags.length > 0 && (
+                          <div className="leading-relaxed">
+                            shard · {shard.source.channel} ·{" "}
+                            {detailTags.join(" · ")}
+                          </div>
+                        )}
+                        {(shard.source.from || shard.source.subject) && (
+                          <div>
+                            From {shard.source.from}
+                            {shard.source.subject
+                              ? ` — ${shard.source.subject}`
+                              : ""}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
