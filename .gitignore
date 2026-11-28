@@ -35,6 +35,10 @@ yarn-error.log*
 # synapse local data store (tokens, config, memrooms)
 /.synapse-data/
 
+# tauri build artifacts
+/synapse-inter/src-tauri/target/
+/synapse-inter/node_modules/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -1,8 +1,13 @@
 import { promises as fs } from "fs";
+import crypto from "crypto";
 import path from "path";
 import {
   AgentThread,
   GmailTokens,
+  InterDatabase,
+  McpDatabase,
+  McpPublicServer,
+  McpServerConfig,
   MemRoomsDatabase,
   PublicSynapseConfig,
   SynapseConfig,
@@ -13,6 +18,8 @@ const MEMROOMS_FILE = path.join(DATA_DIR, "memrooms.json");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const GMAIL_TOKENS_FILE = path.join(DATA_DIR, "gmail-tokens.json");
 const THREADS_FILE = path.join(DATA_DIR, "threads.json");
+const INTER_FILE = path.join(DATA_DIR, "inter.json");
+const MCP_FILE = path.join(DATA_DIR, "mcp.json");
 
 async function ensureDataDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -238,4 +245,70 @@ export async function getAgentThreads(): Promise<AgentThread[]> {
 
 export async function saveAgentThreads(threads: AgentThread[]): Promise<void> {
   await writeJsonFile(THREADS_FILE, threads);
+}
+
+export function generatePairingCode(): string {
+  return `SYN-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+}
+
+export async function getInterDb(): Promise<InterDatabase> {
+  const existing = await readJsonFile<InterDatabase>(INTER_FILE);
+  if (existing && typeof existing.pairingCode === "string") {
+    return {
+      pairingCode: existing.pairingCode,
+      device: existing.device ?? null,
+      commands: Array.isArray(existing.commands) ? existing.commands : [],
+      voiceSessions: Array.isArray(existing.voiceSessions)
+        ? existing.voiceSessions
+        : [],
+    };
+  }
+  const initial: InterDatabase = {
+    pairingCode: generatePairingCode(),
+    device: null,
+    commands: [],
+    voiceSessions: [],
+  };
+  await writeJsonFile(INTER_FILE, initial);
+  return initial;
+}
+
+export async function saveInterDb(db: InterDatabase): Promise<void> {
+  await writeJsonFile(INTER_FILE, db);
+}
+
+export async function getMcpDb(): Promise<McpDatabase> {
+  const existing = await readJsonFile<McpDatabase>(MCP_FILE);
+  if (existing && Array.isArray(existing.servers)) {
+    return existing;
+  }
+  const initial: McpDatabase = { servers: [] };
+  await writeJsonFile(MCP_FILE, initial);
+  return initial;
+}
+
+export async function saveMcpDb(db: McpDatabase): Promise<void> {
+  await writeJsonFile(MCP_FILE, db);
+}
+
+export function toPublicMcpServer(server: McpServerConfig): McpPublicServer {
+  return {
+    id: server.id,
+    name: server.name,
+    category: server.category,
+    description: server.description,
+    transport: server.transport,
+    enabled: server.enabled,
+    command: server.command,
+    args: server.args,
+    envKeys: Object.keys(server.env ?? {}),
+    url: server.url,
+    headerKeys: Object.keys(server.headers ?? {}),
+    oauthConnected: Boolean(server.oauth?.tokens),
+    pendingAuthUrl: server.oauth?.pendingAuthUrl,
+    tools: server.tools,
+    lastConnectedAt: server.lastConnectedAt,
+    lastError: server.lastError,
+    createdAt: server.createdAt,
+  };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, KeyRound, Save } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, KeyRound, Save } from "lucide-react";
 import { LLMProvider, PublicSynapseConfig } from "@/types/synapse";
 
 interface SettingsPanelProps {
@@ -44,6 +44,9 @@ export function SettingsPanel({ config, onSaveConfig }: SettingsPanelProps) {
   );
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [showGoogleSettings, setShowGoogleSettings] = useState(
+    config.googleOauthConfigured
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,65 +230,81 @@ export function SettingsPanel({ config, onSaveConfig }: SettingsPanelProps) {
           </div>
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-white/10 bg-[#111117] p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <section className="rounded-2xl border border-white/10 bg-[#111117] p-5">
+          <button
+            type="button"
+            onClick={() => setShowGoogleSettings((prev) => !prev)}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <KeyRound className="h-4 w-4 text-indigo-400" />
-              Google Cloud OAuth (Gmail API)
-            </h2>
-            <span
-              className={`text-xs ${
-                config.googleOauthConfigured
-                  ? "text-emerald-400"
-                  : "text-zinc-500"
-              }`}
-            >
-              {config.googleOauthConfigured
-                ? `Configured (${config.googleClientIdPreview})`
-                : "Not configured"}
-            </span>
-          </div>
-          <p className="text-xs text-zinc-400">
-            Create an OAuth 2.0 Web Client in Google Cloud Console with the
-            Gmail API enabled and add the redirect URI below.
-          </p>
+              Optional: Google Sign-In Credentials (Gmail)
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`text-xs ${
+                  config.googleOauthConfigured
+                    ? "text-emerald-400"
+                    : "text-zinc-500"
+                }`}
+              >
+                {config.googleOauthConfigured
+                  ? `Configured (${config.googleClientIdPreview})`
+                  : "Optional"}
+              </span>
+              {showGoogleSettings ? (
+                <ChevronDown className="h-4 w-4 text-zinc-400" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-zinc-400" />
+              )}
+            </div>
+          </button>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              type="text"
-              value={googleClientId}
-              onChange={(e) => setGoogleClientId(e.target.value)}
-              placeholder={
-                config.googleOauthConfigured
-                  ? "Leave blank to keep existing Client ID"
-                  : "Google Client ID"
-              }
-              className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-            />
-            <input
-              type="password"
-              value={googleClientSecret}
-              onChange={(e) => setGoogleClientSecret(e.target.value)}
-              placeholder={
-                config.googleOauthConfigured
-                  ? "Leave blank to keep existing Client Secret"
-                  : "Google Client Secret"
-              }
-              className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-            />
-          </div>
+          {showGoogleSettings && (
+            <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+              <p className="text-xs text-zinc-400">
+                Only needed if you choose to connect Gmail. Create an OAuth 2.0
+                Web Client in Google Cloud Console with the Gmail API enabled.
+              </p>
 
-          <div>
-            <label className="mb-1 block text-[11px] text-zinc-400">
-              Authorized Redirect URI
-            </label>
-            <input
-              type="text"
-              value={googleRedirectUri}
-              onChange={(e) => setGoogleRedirectUri(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 font-mono text-xs text-indigo-300 outline-none focus:border-indigo-500"
-            />
-          </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={googleClientId}
+                  onChange={(e) => setGoogleClientId(e.target.value)}
+                  placeholder={
+                    config.googleOauthConfigured
+                      ? "Leave blank to keep existing Client ID"
+                      : "Google Client ID"
+                  }
+                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="password"
+                  value={googleClientSecret}
+                  onChange={(e) => setGoogleClientSecret(e.target.value)}
+                  placeholder={
+                    config.googleOauthConfigured
+                      ? "Leave blank to keep existing Client Secret"
+                      : "Google Client Secret (optional)"
+                  }
+                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">
+                  Authorized Redirect URI
+                </label>
+                <input
+                  type="text"
+                  value={googleRedirectUri}
+                  onChange={(e) => setGoogleRedirectUri(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 font-mono text-xs text-indigo-300 outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+          )}
         </section>
       </form>
     </div>

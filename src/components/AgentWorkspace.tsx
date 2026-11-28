@@ -135,7 +135,7 @@ function TraceInspector({ trace }: { trace: MemRoomTrace }) {
                 3. Recalled Shards
               </div>
               <div className="space-y-1.5">
-                {trace.recalledShards.map((shard) => (
+                  {trace.recalledShards.map((shard) => (
                   <div
                     key={shard.id}
                     className="rounded-lg border border-white/10 bg-[#12121a] p-2 text-[11px]"
@@ -149,6 +149,65 @@ function TraceInspector({ trace }: { trace: MemRoomTrace }) {
                       </span>
                     </div>
                     <p className="mt-1 text-zinc-300">{shard.fact}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {trace.dispatchedCommands && trace.dispatchedCommands.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                4. Dispatched PC Skills (Synapse Inter)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {trace.dispatchedCommands.map((cmd) => (
+                  <span
+                    key={cmd.id}
+                    className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 font-mono text-[11px] text-emerald-200"
+                  >
+                    {cmd.skill} ({cmd.status})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {trace.calendarActions && trace.calendarActions.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Google Calendar Actions
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {trace.calendarActions.map((ca, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] text-sky-200"
+                  >
+                    {ca.action}: {ca.summary} ({ca.status})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {trace.mcpCalls && trace.mcpCalls.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                MCP Tool Calls
+              </div>
+              <div className="space-y-1.5">
+                {trace.mcpCalls.map((mc, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-2 text-[11px]"
+                  >
+                    <div className="font-mono text-violet-200">
+                      {mc.serverName} :: {mc.toolName} ({mc.ok ? "ok" : "error"})
+                    </div>
+                    <div className="mt-1 line-clamp-3 text-zinc-300">
+                      {mc.output}
+                    </div>
                   </div>
                 ))}
               </div>

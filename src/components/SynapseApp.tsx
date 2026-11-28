@@ -2,10 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Menu } from "lucide-react";
+import type { McpPreset } from "@/lib/mcp";
 import {
   ActiveView,
   AgentThread,
+  CalendarStatus,
   GmailStatus,
+  InterPublicState,
+  McpPublicServer,
   MemRoom,
   MemRoomsDatabase,
   MemShard,
@@ -13,6 +17,7 @@ import {
 } from "@/types/synapse";
 import { AgentWorkspace } from "./AgentWorkspace";
 import { ConnectorsPanel } from "./ConnectorsPanel";
+import { InterPanel } from "./InterPanel";
 import { MemRoomsExplorer } from "./MemRoomsExplorer";
 import { SettingsPanel } from "./SettingsPanel";
 import { Sidebar } from "./Sidebar";
@@ -23,7 +28,11 @@ interface SynapseAppProps {
   initialThreads: AgentThread[];
   initialDb: MemRoomsDatabase;
   initialGmailStatus: GmailStatus;
+  initialCalendarStatus: CalendarStatus;
+  initialMcpServers: McpPublicServer[];
+  initialMcpPresets: McpPreset[];
   initialConfig: PublicSynapseConfig;
+  initialInterState: InterPublicState;
 }
 
 export function SynapseApp({
@@ -32,7 +41,11 @@ export function SynapseApp({
   initialThreads,
   initialDb,
   initialGmailStatus,
+  initialCalendarStatus,
+  initialMcpServers,
+  initialMcpPresets,
   initialConfig,
+  initialInterState,
 }: SynapseAppProps) {
   const [activeView, setActiveView] = useState<ActiveView>(initialView);
   const [threads, setThreads] = useState<AgentThread[]>(initialThreads);
@@ -42,7 +55,13 @@ export function SynapseApp({
   const [db, setDb] = useState<MemRoomsDatabase>(initialDb);
   const [gmailStatus, setGmailStatus] =
     useState<GmailStatus | null>(initialGmailStatus);
+  const [calendarStatus, setCalendarStatus] =
+    useState<CalendarStatus | null>(initialCalendarStatus);
+  const [mcpServers, setMcpServers] =
+    useState<McpPublicServer[]>(initialMcpServers);
   const [config, setConfig] = useState<PublicSynapseConfig | null>(initialConfig);
+  const [interState, setInterState] =
+    useState<InterPublicState>(initialInterState);
   const [oauthNotice, setOauthNotice] = useState<{
     type: "success" | "error";
     message: string;
@@ -52,13 +71,24 @@ export function SynapseApp({
   const [isMutatingMemRooms, setIsMutatingMemRooms] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const refreshInter = useCallback(async () => {
+    const res = await fetch("/api/inter/status");
+    if (res.ok) {
+      setInterState((await res.json()) as InterPublicState);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
-    const [agentRes, memRes, gmailRes, settingsRes] = await Promise.all([
-      fetch("/api/agent"),
-      fetch("/api/memrooms"),
-      fetch("/api/gmail/status"),
-      fetch("/api/settings"),
-    ]);
+    const [agentRes, memRes, gmailRes, calRes, mcpRes, settingsRes, interRes] =
+      await Promise.all([
+        fetch("/api/agent"),
+        fetch("/api/memrooms"),
+        fetch("/api/gmail/status"),
+        fetch("/api/calendar"),
+        fetch("/api/mcp"),
+        fetch("/api/settings"),
+        fetch("/api/inter/status"),
+      ]);
 
     if (agentRes.ok) {
       const data = (await agentRes.json()) as { threads: AgentThread[] };
@@ -71,8 +101,18 @@ export function SynapseApp({
     if (gmailRes.ok) {
       setGmailStatus((await gmailRes.json()) as GmailStatus);
     }
+    if (calRes.ok) {
+      setCalendarStatus((await calRes.json()) as CalendarStatus);
+    }
+    if (mcpRes.ok) {
+      const data = (await mcpRes.json()) as { servers: McpPublicServer[] };
+      setMcpServers(data.servers);
+    }
     if (settingsRes.ok) {
       setConfig((await settingsRes.json()) as PublicSynapseConfig);
+    }
+    if (interRes.ok) {
+      setInterState((await interRes.json()) as InterPublicState);
     }
   }, []);
 
@@ -136,6 +176,7 @@ export function SynapseApp({
         };
         setThreads(data.threads);
         setActiveThreadId(data.thread.id);
+        await refreshAll();
       }
     } finally {
       setIsSending(false);
@@ -219,6 +260,44 @@ export function SynapseApp({
     return data;
   };
 
+  const handleSyncCalendar = async (daysAhead: number) => {
+    const res = await fetch("/api/calendar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "sync", daysAhead }),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      fetched: number;
+      ingested: number;
+      skipped: number;
+      status?: CalendarStatus;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "Calendar sync failed.");
+    }
+    await refreshAll();
+    return data;
+  };
+
+  const handleCreateCalendarEvent = async (payload: {
+    summary: string;
+    startIso: string;
+    endIso?: string;
+    location?: string;
+  }) => {
+    const res = await fetch("/api/calendar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create", ...payload }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      throw new Error(data.error ?? "Failed to create event.");
+    }
+    await refreshAll();
+  };
+
   const handleDisconnectGmail = async () => {
     await fetch("/api/gmail/status", { method: "DELETE" });
     setOauthNotice(null);
@@ -233,11 +312,52 @@ export function SynapseApp({
     });
     if (res.ok) {
       setConfig((await res.json()) as PublicSynapseConfig);
+      await refreshAll();
       const gmailRes = await fetch("/api/gmail/status");
       if (gmailRes.ok) {
-        setGmailStatus((await gmailRes.json()) as GmailStatus);
+        return (await gmailRes.json()) as GmailStatus;
       }
     }
+    return null;
+  };
+
+  const handleInterAction = async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/inter/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as InterPublicState & {
+      state?: InterPublicState;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "Inter action failed.");
+    }
+    setInterState(data.state ?? data);
+  };
+
+  const handleMcpAction = async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      servers?: McpPublicServer[];
+      discoverError?: string;
+      requiresAuth?: boolean;
+      authUrl?: string;
+      result?: { serverName: string; toolName: string; output: string; ok: boolean };
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "MCP request failed.");
+    }
+    if (data.servers) {
+      setMcpServers(data.servers);
+    }
+    return data;
   };
 
   return (
@@ -252,6 +372,8 @@ export function SynapseApp({
         onDeleteThread={(id) => void handleDeleteThread(id)}
         roomCount={db.rooms.length}
         shardCount={db.shards.length}
+        mcpCount={mcpServers.filter((s) => s.enabled).length}
+        interConnected={interState.connected}
         gmailStatus={gmailStatus}
         config={config}
         mobileOpen={mobileSidebarOpen}
@@ -293,18 +415,38 @@ export function SynapseApp({
             />
           )}
 
+          {activeView === "inter" && (
+            <InterPanel
+              state={interState}
+              onRefresh={refreshInter}
+              onAction={handleInterAction}
+            />
+          )}
+
           {activeView === "connectors" && (
             <ConnectorsPanel
               gmailStatus={gmailStatus}
+              calendarStatus={calendarStatus}
+              mcpServers={mcpServers}
+              mcpPresets={initialMcpPresets}
               oauthNotice={oauthNotice}
               onSyncGmail={handleSyncGmail}
+              onSyncCalendar={handleSyncCalendar}
+              onCreateCalendarEvent={handleCreateCalendarEvent}
               onDisconnectGmail={handleDisconnectGmail}
-              onOpenSettings={() => setActiveView("settings")}
+              onSaveGoogleClient={handleSaveConfig}
+              onRefreshStatus={refreshAll}
+              onMcpAction={handleMcpAction}
             />
           )}
 
           {activeView === "settings" && config && (
-            <SettingsPanel config={config} onSaveConfig={handleSaveConfig} />
+            <SettingsPanel
+              config={config}
+              onSaveConfig={async (payload) => {
+                await handleSaveConfig(payload);
+              }}
+            />
           )}
         </div>
       </main>

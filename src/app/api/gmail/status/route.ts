@@ -14,11 +14,19 @@ export async function GET() {
     getMemRoomsDb(),
   ]);
 
+  const calendarConnected = Boolean(
+    tokens?.accessToken &&
+      tokens.scopes?.some((s) => s.toLowerCase().includes("calendar"))
+  );
+
   const status: GmailStatus = {
     oauthConfigured: Boolean(config.googleClientId && config.googleClientSecret),
+    googleClientId: config.googleClientId || undefined,
     connected: Boolean(tokens?.accessToken),
+    calendarConnected,
     email: tokens?.email,
     lastSyncAt: tokens?.lastSyncAt,
+    calendarLastSyncAt: tokens?.calendarLastSyncAt,
     ingestedCount: db.ingestedIds.length,
     redirectUri: config.googleRedirectUri,
   };

@@ -69,9 +69,21 @@ function extractBodyFromPart(part?: GmailPart): { plain: string; html: string } 
   return { plain, html };
 }
 
+export type GoogleScopeMode = "gmail" | "calendar" | "all";
+
+export const GOOGLE_CALENDAR_SCOPES = [
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+];
+
+export const GOOGLE_GMAIL_SCOPES = [
+  "https://www.googleapis.com/auth/gmail.readonly",
+];
+
 export async function buildGmailAuthUrl(
   state: string,
-  origin?: string
+  origin?: string,
+  mode: GoogleScopeMode = "all"
 ): Promise<{ url: string; redirectUri: string }> {
   const config = await getSynapseConfig();
   if (!config.googleClientId || !config.googleClientSecret) {
@@ -84,14 +96,18 @@ export async function buildGmailAuthUrl(
     config.googleRedirectUri ||
     (origin ? `${origin}/api/gmail/callback` : "http://localhost:3000/api/gmail/callback");
 
+  const scopes = [
+    "https://www.googleapis.com/auth/userinfo.email",
+    ...(mode === "gmail" || mode === "all" ? GOOGLE_GMAIL_SCOPES : []),
+    ...(mode === "calendar" || mode === "all" ? GOOGLE_CALENDAR_SCOPES : []),
+  ];
+
   const params = new URLSearchParams({
     client_id: config.googleClientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: [
-      "https://www.googleapis.com/auth/gmail.readonly",
-      "https://www.googleapis.com/auth/userinfo.email",
-    ].join(" "),
+    scope: scopes.join(" "),
+    include_granted_scopes: "true",
     access_type: "offline",
     prompt: "consent",
     state,
@@ -137,6 +153,7 @@ export async function exchangeGmailCode(
     access_token: string;
     refresh_token?: string;
     expires_in?: number;
+    scope?: string;
   };
 
   let email: string | undefined;
@@ -156,22 +173,29 @@ export async function exchangeGmailCode(
   }
 
   const existing = await getGmailTokens();
+  const parsedScopes = tokenData.scope
+    ? tokenData.scope.split(/\s+/).filter(Boolean)
+    : existing?.scopes ?? [...GOOGLE_GMAIL_SCOPES, ...GOOGLE_CALENDAR_SCOPES];
+
   const tokens: GmailTokens = {
     accessToken: tokenData.access_token,
     refreshToken: tokenData.refresh_token ?? existing?.refreshToken,
     expiresAt: Date.now() + (tokenData.expires_in ?? 3600) * 1000,
     email: email ?? existing?.email,
+    scopes: parsedScopes,
     lastSyncAt: existing?.lastSyncAt,
+    calendarLastSyncAt: existing?.calendarLastSyncAt,
+    calendarEvents: existing?.calendarEvents,
   };
 
   await saveGmailTokens(tokens);
   return tokens;
 }
 
-async function getValidAccessToken(): Promise<GmailTokens> {
+export async function getValidGoogleAccessToken(): Promise<GmailTokens> {
   const tokens = await getGmailTokens();
   if (!tokens) {
-    throw new Error("Gmail is not connected. Authorize Gmail first.");
+    throw new Error("Google account is not connected. Sign in with Google first.");
   }
 
   if (Date.now() < tokens.expiresAt - 60_000) {
@@ -220,7 +244,7 @@ export async function fetchRecentGmailMessages(options?: {
   maxResults?: number;
   query?: string;
 }): Promise<FetchedEmail[]> {
-  const tokens = await getValidAccessToken();
+  const tokens = await getValidGoogleAccessToken();
   const maxResults = Math.min(Math.max(options?.maxResults ?? 10, 1), 25);
 
   const listParams = new URLSearchParams({

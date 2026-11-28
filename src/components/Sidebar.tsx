@@ -2,7 +2,9 @@
 
 import {
   Boxes,
+  Calendar,
   Cpu,
+  Laptop,
   MailCheck,
   MessageSquare,
   Plug,
@@ -28,6 +30,8 @@ interface SidebarProps {
   onDeleteThread: (id: string) => void;
   roomCount: number;
   shardCount: number;
+  mcpCount: number;
+  interConnected: boolean;
   gmailStatus: GmailStatus | null;
   config: PublicSynapseConfig | null;
   mobileOpen: boolean;
@@ -44,6 +48,8 @@ export function Sidebar({
   onDeleteThread,
   roomCount,
   shardCount,
+  mcpCount,
+  interConnected,
   gmailStatus,
   config,
   mobileOpen,
@@ -63,10 +69,16 @@ export function Sidebar({
       badge: `${roomCount}r · ${shardCount}s`,
     },
     {
+      id: "inter",
+      label: "Synapse Inter",
+      icon: Laptop,
+      badge: interConnected ? "PC Live" : undefined,
+    },
+    {
       id: "connectors",
       label: "Connectors",
       icon: Plug,
-      badge: gmailStatus?.connected ? "Gmail On" : undefined,
+      badge: mcpCount > 0 ? `${mcpCount} MCP` : gmailStatus?.connected ? "Google On" : undefined,
     },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -204,7 +216,22 @@ export function Sidebar({
               gmailStatus?.connected ? "text-emerald-400" : "text-zinc-500"
             }`}
           >
-            {gmailStatus?.connected ? "Connected" : "Not linked"}
+            {gmailStatus?.connected ? "Connected" : "Optional"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between rounded-lg bg-[#13131b] px-3 py-2">
+          <span className="flex items-center gap-1.5 text-zinc-400">
+            <Calendar className="h-3.5 w-3.5 text-sky-400" />
+            Calendar
+          </span>
+          <span
+            className={`text-[11px] font-medium ${
+              gmailStatus?.calendarConnected
+                ? "text-emerald-400"
+                : "text-zinc-500"
+            }`}
+          >
+            {gmailStatus?.calendarConnected ? "Connected" : "Optional"}
           </span>
         </div>
       </div>

@@ -1,0 +1,27 @@
+[package]
+name = "synapse-inter"
+version = "0.1.0"
+description = "Synapse Inter — Desktop Computer Use & Hotkey Voice Listener"
+authors = ["Synapse"]
+edition = "2021"
+
+[lib]
+name = "synapse_inter_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+base64 = "0.22"
+enigo = "0.2"
+arboard = "3"
+screenshots = "0.8"
+sysinfo = "0.33"

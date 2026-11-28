@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Synapse Inter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">SI</div>
+        <div>
+          <h1>Synapse Inter</h1>
+          <p class="subtitle">PC Computer Use &amp; Hotkey Voice Listener</p>
+        </div>
+      </div>
+      <span id="conn-badge" class="badge disconnected">Disconnected</span>
+    </header>
+
+    <section id="listener-card" class="card listener-card hidden">
+      <div class="listener-top">
+        <div>
+          <h2>Voice Listener Active</h2>
+          <p id="vad-status" class="muted">Listening... speak naturally, pause to send chunks, press Enter to stop.</p>
+        </div>
+        <button id="stop-listener-btn" type="button" class="btn btn-danger">
+          Stop (Enter)
+        </button>
+      </div>
+      <div class="meter-track">
+        <div id="meter-fill" class="meter-fill"></div>
+      </div>
+      <div class="transcript-box">
+        <div class="label">Step-by-step Transcript</div>
+        <div id="live-transcript" class="transcript-text">Waiting for speech...</div>
+      </div>
+      <div id="listener-reply" class="reply-box hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Online Synapse Connection</h2>
+        <button id="open-listener-btn" type="button" class="btn btn-accent">
+          Start Voice Listener
+        </button>
+      </div>
+
+      <div id="pair-form" class="form-grid">
+        <label class="field">
+          <span>Online Synapse URL</span>
+          <input id="server-url" type="text" value="http://localhost:3000" />
+        </label>
+        <label class="field">
+          <span>PC Device Name</span>
+          <input id="device-name" type="text" placeholder="My-PC" />
+        </label>
+        <label class="field">
+          <span>Pairing Code</span>
+          <input id="pairing-code" type="text" placeholder="SYN-XXXXXX" />
+        </label>
+        <div class="actions">
+          <button id="connect-btn" type="button" class="btn btn-primary">
+            Connect to Online App
+          </button>
+        </div>
+      </div>
+
+      <div id="connected-panel" class="connected-panel hidden">
+        <div class="muted" id="connected-info"></div>
+        <button id="disconnect-btn" type="button" class="btn btn-outline">
+          Disconnect (Lock Skills)
+        </button>
+      </div>
+      <div id="pair-error" class="error hidden"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Voice Listener Hotkey</h2>
+      <p class="muted">
+        Global shortcut opens the listener anywhere on your PC. Silence sends chunks automatically; pressing <strong>Enter</strong> stops &amp; runs your command.
+      </p>
+      <div class="hotkey-row">
+        <input id="hotkey-input" type="text" value="CommandOrControl+Shift+Space" />
+        <button id="record-hotkey-btn" type="button" class="btn btn-outline">
+          Record Key Combo
+        </button>
+        <button id="save-hotkey-btn" type="button" class="btn btn-primary">
+          Save Hotkey
+        </button>
+      </div>
+      <div id="hotkey-msg" class="muted small"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. Computer Use Skill Permissions</h2>
+      <p class="muted">
+        Skills only execute while connected to the Online Synapse App and enabled below.
+      </p>
+      <div id="skills-grid" class="skills-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>4. Live PC Activity Log</h2>
+      <div id="logs-list" class="logs-list"></div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

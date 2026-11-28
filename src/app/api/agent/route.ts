@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runSynapseAgent } from "@/lib/memrooms";
+import { runSynapseAgent } from "@/lib/agent";
 import { getAgentThreads, saveAgentThreads } from "@/lib/store";
 import { AgentMessage, AgentThread } from "@/types/synapse";
 

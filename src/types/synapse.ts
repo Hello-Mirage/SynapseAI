@@ -1,4 +1,71 @@
-export type ActiveView = "agent" | "memrooms" | "connectors" | "settings";
+export type ActiveView = "agent" | "memrooms" | "inter" | "connectors" | "settings";
+
+export type InterSkillName =
+  | "system_info"
+  | "screenshot"
+  | "open_url"
+  | "open_app"
+  | "mouse_action"
+  | "keyboard_action"
+  | "clipboard_read"
+  | "clipboard_write"
+  | "run_shell";
+
+export interface InterDevice {
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  deviceToken: string;
+  enabledSkills: InterSkillName[];
+  pairedAt: string;
+  lastHeartbeatAt: string;
+}
+
+export interface InterCommand {
+  id: string;
+  skill: InterSkillName;
+  args: Record<string, unknown>;
+  status: "queued" | "running" | "completed" | "failed" | "rejected";
+  output?: string;
+  screenshotBase64?: string;
+  error?: string;
+  requestedBy: "user" | "agent";
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface VoiceSessionChunk {
+  index: number;
+  transcript: string;
+  durationMs: number;
+  providerUsed: string;
+  createdAt: string;
+}
+
+export interface VoiceSession {
+  id: string;
+  status: "listening" | "completed";
+  chunks: VoiceSessionChunk[];
+  fullTranscript: string;
+  agentReply?: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+export interface InterDatabase {
+  pairingCode: string;
+  device: InterDevice | null;
+  commands: InterCommand[];
+  voiceSessions: VoiceSession[];
+}
+
+export interface InterPublicState {
+  connected: boolean;
+  pairingCode: string;
+  device: Omit<InterDevice, "deviceToken"> | null;
+  commands: InterCommand[];
+  voiceSessions: VoiceSession[];
+}
 
 export type LLMProvider = "auto" | "gemini" | "openai" | "ollama" | "local";
 
@@ -29,7 +96,7 @@ export interface PublicSynapseConfig {
 }
 
 export interface ShardSource {
-  channel: "gmail" | "manual" | "sample";
+  channel: "gmail" | "calendar" | "mcp" | "manual" | "sample";
   externalId?: string;
   from?: string;
   subject?: string;
@@ -81,11 +148,30 @@ export interface MatchedRoomInfo {
   matchedTokens: string[];
 }
 
+export interface McpToolTrace {
+  serverId: string;
+  serverName: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  output: string;
+  ok: boolean;
+}
+
+export interface CalendarActionTrace {
+  action: "list" | "create" | "sync";
+  summary: string;
+  start?: string;
+  status: string;
+}
+
 export interface MemRoomTrace {
   decomposedContexts: DecomposedContext[];
   searchableTokens: string[];
   matchedRooms: MatchedRoomInfo[];
   recalledShards: MemShard[];
+  dispatchedCommands?: InterCommand[];
+  mcpCalls?: McpToolTrace[];
+  calendarActions?: CalendarActionTrace[];
   providerUsed: string;
 }
 
@@ -104,19 +190,106 @@ export interface AgentThread {
   messages: AgentMessage[];
 }
 
+export interface CalendarEventItem {
+  id: string;
+  summary: string;
+  description?: string;
+  start: string;
+  end: string;
+  location?: string;
+  attendees: string[];
+  htmlLink?: string;
+}
+
 export interface GmailTokens {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
   email?: string;
+  scopes?: string[];
   lastSyncAt?: string;
+  calendarLastSyncAt?: string;
+  calendarEvents?: CalendarEventItem[];
 }
 
 export interface GmailStatus {
   oauthConfigured: boolean;
+  googleClientId?: string;
   connected: boolean;
+  calendarConnected: boolean;
   email?: string;
   lastSyncAt?: string;
+  calendarLastSyncAt?: string;
   ingestedCount: number;
   redirectUri: string;
+}
+
+export interface CalendarStatus {
+  oauthConfigured: boolean;
+  googleClientId?: string;
+  connected: boolean;
+  calendarConnected: boolean;
+  email?: string;
+  lastSyncAt?: string;
+  upcomingEvents: CalendarEventItem[];
+}
+
+export type McpTransportType = "stdio" | "http" | "sse";
+
+export interface McpToolInfo {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+export interface McpOAuthState {
+  clientInformation?: Record<string, unknown>;
+  tokens?: Record<string, unknown>;
+  codeVerifier?: string;
+  state?: string;
+  discoveryState?: Record<string, unknown>;
+  pendingAuthUrl?: string;
+}
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  category: string;
+  description?: string;
+  transport: McpTransportType;
+  enabled: boolean;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  oauth?: McpOAuthState;
+  tools: McpToolInfo[];
+  lastConnectedAt?: string;
+  lastError?: string;
+  createdAt: string;
+}
+
+export interface McpPublicServer {
+  id: string;
+  name: string;
+  category: string;
+  description?: string;
+  transport: McpTransportType;
+  enabled: boolean;
+  command?: string;
+  args?: string[];
+  envKeys: string[];
+  url?: string;
+  headerKeys: string[];
+  oauthConnected: boolean;
+  pendingAuthUrl?: string;
+  tools: McpToolInfo[];
+  lastConnectedAt?: string;
+  lastError?: string;
+  createdAt: string;
+}
+
+export interface McpDatabase {
+  servers: McpServerConfig[];
 }

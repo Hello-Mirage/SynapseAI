@@ -1,4 +1,4 @@
-import { callLLMJson, callLLMText } from "@/lib/llm";
+import { callLLMJson } from "@/lib/llm";
 import { getMemRoomsDb, saveMemRoomsDb } from "@/lib/store";
 import {
   DecomposedContext,
@@ -467,7 +467,7 @@ function fallbackDecomposePrompt(
   });
 }
 
-async function decomposePromptContexts(
+export async function decomposePromptContexts(
   prompt: string,
   rooms: MemRoom[]
 ): Promise<{ contexts: DecomposedContext[]; providerUsed: string }> {
@@ -522,7 +522,7 @@ function tokenMatches(haystackToken: string, queryToken: string): boolean {
   return false;
 }
 
-function searchMemRooms(
+export function searchMemRooms(
   contexts: DecomposedContext[],
   rooms: MemRoom[],
   shards: MemShard[]
@@ -620,7 +620,7 @@ function searchMemRooms(
   };
 }
 
-function buildLocalAgentReply(
+export function buildLocalAgentReply(
   prompt: string,
   trace: Omit<MemRoomTrace, "providerUsed">
 ): string {
@@ -651,79 +651,4 @@ function buildLocalAgentReply(
 
   void prompt;
   return lines.join("\n");
-}
-
-export async function runSynapseAgent(
-  prompt: string,
-  history: { role: "user" | "assistant"; content: string }[] = []
-): Promise<{ reply: string; trace: MemRoomTrace }> {
-  const db = await getMemRoomsDb();
-
-  // Pass 1: Prompt -> Context Decomposition -> Searchable Tokens
-  const decomp = await decomposePromptContexts(prompt, db.rooms);
-
-  // MemRooms Lookup across multiple rooms together
-  const routing = searchMemRooms(decomp.contexts, db.rooms, db.shards);
-
-  if (routing.recalledShards.length === 0) {
-    const trace: MemRoomTrace = {
-      decomposedContexts: decomp.contexts,
-      searchableTokens: routing.searchableTokens,
-      matchedRooms: routing.matchedRooms,
-      recalledShards: [],
-      providerUsed: decomp.providerUsed,
-    };
-    return {
-      reply: buildLocalAgentReply(prompt, trace),
-      trace,
-    };
-  }
-
-  // Pass 2: Answer synthesis grounded strictly in recalled MemRooms shards
-  const memoryPayload = routing.recalledShards.map((s) => ({
-    rooms: s.roomIds,
-    subjects: s.subjects,
-    objects: s.objects,
-    nouns: s.nouns,
-    timeAnchor: s.timeAnchor,
-    tie: s.tie,
-    fact: s.fact,
-    source: {
-      channel: s.source.channel,
-      from: s.source.from,
-      subject: s.source.subject,
-    },
-  }));
-
-  const systemPrompt = [
-    "You are Synapse, a personal automation agent backed by MemRooms memory.",
-    "You have received distilled memory shards recalled from multiple MemRooms matching the user's decomposed contexts.",
-    "Answer concisely and accurately using these recalled shards, and mention which MemRoom(s) or time anchors support each detail.",
-    `Matched MemRooms: ${routing.matchedRooms.map((r) => `${r.name} (${r.id})`).join(", ")}`,
-    `Recalled Shards:\n${JSON.stringify(memoryPayload, null, 2)}`,
-  ].join("\n\n");
-
-  const recentHistory = history
-    .slice(-6)
-    .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
-    .join("\n");
-
-  const userPrompt = recentHistory
-    ? `Recent conversation:\n${recentHistory}\n\nUser question: ${prompt}`
-    : prompt;
-
-  const llmReply = await callLLMText(systemPrompt, userPrompt);
-
-  const trace: MemRoomTrace = {
-    decomposedContexts: decomp.contexts,
-    searchableTokens: routing.searchableTokens,
-    matchedRooms: routing.matchedRooms,
-    recalledShards: routing.recalledShards,
-    providerUsed: llmReply?.providerUsed ?? decomp.providerUsed,
-  };
-
-  return {
-    reply: llmReply?.text ?? buildLocalAgentReply(prompt, trace),
-    trace,
-  };
 }
