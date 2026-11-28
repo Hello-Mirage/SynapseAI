@@ -511,10 +511,10 @@ export function ConnectorsPanel({
     <div className="flex h-full flex-col overflow-y-auto px-6 py-6">
       <div className="mx-auto w-full max-w-5xl space-y-6">
         <div>
-          <h1 className="text-xl font-semibold text-white">
+          <h1 className="text-xl font-semibold text-ink">
             Synapse Connectors (Google + Universal MCP Hub)
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-quiet">
             Connect optional Google services (Gmail &amp; Google Calendar) and
             plug in any external app via <strong>MCP</strong> (Discord, Slack,
             GitHub, Notion, Linear, Filesystem, or custom servers).
@@ -523,16 +523,16 @@ export function ConnectorsPanel({
 
         {(oauthNotice || authError) && (
           <div
-            className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs ${
+            className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs ${
               oauthNotice?.type === "success" && !authError
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                ? "border-line bg-card text-ink"
+                : "border-line bg-card text-ink"
             }`}
           >
             {oauthNotice?.type === "success" && !authError ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
             ) : (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
             )}
             <span>{authError ?? oauthNotice?.message}</span>
           </div>
@@ -541,28 +541,28 @@ export function ConnectorsPanel({
         {/* Google Services: Gmail + Google Calendar */}
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Gmail Card */}
-          <section className="rounded-2xl border border-indigo-500/30 bg-[#111118] p-5">
+          <section className="rounded-lg border border-line bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-card text-quiet">
                   <Mail className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-semibold text-white">Gmail</h2>
+                    <h2 className="text-sm font-semibold text-ink">Gmail</h2>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         gmailStatus?.connected
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-white/10 text-zinc-400"
+                          ? "bg-card text-ink"
+                          : "bg-card text-quiet"
                       }`}
                     >
                       {gmailStatus?.connected ? "Connected" : "Optional"}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-400">
+                  <p className="mt-1 text-xs text-quiet">
                     Distill inbox messages into MemRooms via{" "}
-                    <code className="text-indigo-300">gmail.readonly</code>.
+                    <code className="text-quiet">gmail.readonly</code>.
                   </p>
                 </div>
               </div>
@@ -572,10 +572,10 @@ export function ConnectorsPanel({
                   type="button"
                   disabled={signingIn}
                   onClick={() => void handleConnectGoogle("all")}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-60"
                 >
                   {signingIn ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-zinc-700" />
+                    <Loader2 className="h-4 w-4 animate-spin text-paper" />
                   ) : (
                     <GoogleLogo />
                   )}
@@ -585,7 +585,7 @@ export function ConnectorsPanel({
                 <button
                   type="button"
                   onClick={() => void onDisconnectGmail()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/5 hover:text-rose-300"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-quiet hover:bg-card hover:text-ink"
                 >
                   <Unplug className="h-3.5 w-3.5" />
                   Disconnect
@@ -594,10 +594,10 @@ export function ConnectorsPanel({
             </div>
 
             {gmailStatus?.connected && (
-              <div className="mt-4 space-y-3 border-t border-white/10 pt-3">
-                <div className="text-xs text-zinc-400">
+              <div className="mt-4 space-y-3 border-t border-line pt-3">
+                <div className="text-xs text-quiet">
                   Account:{" "}
-                  <span className="text-zinc-200">
+                  <span className="text-ink">
                     {gmailStatus.email ?? "Connected"}
                   </span>{" "}
                   · {gmailStatus.ingestedCount} ingested
@@ -608,7 +608,7 @@ export function ConnectorsPanel({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="newer_than:14d"
-                    className="min-w-36 flex-1 rounded-lg border border-white/10 bg-[#09090d] px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
+                    className="min-w-36 flex-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-ink outline-none focus:border-ink"
                   />
                   <input
                     type="number"
@@ -616,13 +616,13 @@ export function ConnectorsPanel({
                     max={25}
                     value={maxResults}
                     onChange={(e) => setMaxResults(Number(e.target.value) || 10)}
-                    className="w-16 rounded-lg border border-white/10 bg-[#09090d] px-2 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
+                    className="w-16 rounded-lg border border-line bg-paper px-2 py-1.5 text-xs text-ink outline-none focus:border-ink"
                   />
                   <button
                     type="button"
                     disabled={syncing}
                     onClick={() => void handleSync()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90 disabled:opacity-50"
                   >
                     {syncing ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -633,10 +633,10 @@ export function ConnectorsPanel({
                   </button>
                 </div>
                 {syncError && (
-                  <div className="text-xs text-rose-300">{syncError}</div>
+                  <div className="text-xs text-ink">{syncError}</div>
                 )}
                 {syncResult && (
-                  <div className="text-xs text-emerald-300">
+                  <div className="text-xs text-ink">
                     Fetched {syncResult.fetched}, distilled {syncResult.ingested}{" "}
                     new, skipped {syncResult.skipped}.
                   </div>
@@ -646,22 +646,22 @@ export function ConnectorsPanel({
           </section>
 
           {/* Google Calendar Card */}
-          <section className="rounded-2xl border border-sky-500/30 bg-[#111118] p-5">
+          <section className="rounded-lg border border-line bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-card text-quiet">
                   <Calendar className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-semibold text-white">
+                    <h2 className="text-sm font-semibold text-ink">
                       Google Calendar
                     </h2>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         calendarStatus?.calendarConnected
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-white/10 text-zinc-400"
+                          ? "bg-card text-ink"
+                          : "bg-card text-quiet"
                       }`}
                     >
                       {calendarStatus?.calendarConnected
@@ -669,7 +669,7 @@ export function ConnectorsPanel({
                         : "Optional"}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-400">
+                  <p className="mt-1 text-xs text-quiet">
                     Sync meetings into MemRooms and let Synapse Agent schedule
                     or query your calendar.
                   </p>
@@ -681,7 +681,7 @@ export function ConnectorsPanel({
                   type="button"
                   disabled={signingIn}
                   onClick={() => void handleConnectGoogle("calendar")}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-60"
                 >
                   <GoogleLogo />
                   {gmailStatus?.connected ? "Grant Calendar" : "Connect Calendar"}
@@ -690,13 +690,13 @@ export function ConnectorsPanel({
             </div>
 
             {calendarStatus?.calendarConnected && (
-              <div className="mt-4 space-y-3 border-t border-white/10 pt-3">
+              <div className="mt-4 space-y-3 border-t border-line pt-3">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={calSyncing}
                     onClick={() => void handleCalendarSync()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90 disabled:opacity-50"
                   >
                     {calSyncing ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -708,7 +708,7 @@ export function ConnectorsPanel({
                   <button
                     type="button"
                     onClick={() => setShowNewEvent((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-ink hover:bg-card"
                   >
                     <CalendarPlus className="h-3.5 w-3.5" />
                     Quick Schedule
@@ -718,14 +718,14 @@ export function ConnectorsPanel({
                 {showNewEvent && (
                   <form
                     onSubmit={handleCreateEvent}
-                    className="space-y-2 rounded-xl border border-white/10 bg-[#09090d] p-3"
+                    className="space-y-2 rounded-lg border border-line bg-paper p-3"
                   >
                     <input
                       type="text"
                       value={evSummary}
                       onChange={(e) => setEvSummary(e.target.value)}
                       placeholder="Event title (e.g. Design Sync with Alex)"
-                      className="w-full rounded-lg border border-white/10 bg-[#111117] px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-ink"
                       required
                     />
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -733,7 +733,7 @@ export function ConnectorsPanel({
                         type="datetime-local"
                         value={evStart}
                         onChange={(e) => setEvStart(e.target.value)}
-                        className="rounded-lg border border-white/10 bg-[#111117] px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500"
+                        className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-ink"
                         required
                       />
                       <input
@@ -741,32 +741,32 @@ export function ConnectorsPanel({
                         value={evLocation}
                         onChange={(e) => setEvLocation(e.target.value)}
                         placeholder="Location / Meet link (optional)"
-                        className="rounded-lg border border-white/10 bg-[#111117] px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500"
+                        className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-ink"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={calSyncing}
-                      className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500"
+                      className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90"
                     >
                       Create Event
                     </button>
                   </form>
                 )}
 
-                {calMsg && <div className="text-xs text-sky-300">{calMsg}</div>}
+                {calMsg && <div className="text-xs text-quiet">{calMsg}</div>}
 
                 {calendarStatus.upcomingEvents.length > 0 && (
                   <div className="max-h-36 space-y-1.5 overflow-y-auto">
                     {calendarStatus.upcomingEvents.slice(0, 5).map((ev) => (
                       <div
                         key={ev.id}
-                        className="rounded-lg border border-white/5 bg-[#09090d] px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs"
                       >
-                        <div className="font-medium text-zinc-200">
+                        <div className="font-medium text-ink">
                           {ev.summary}
                         </div>
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="text-[11px] text-quiet">
                           {new Date(ev.start).toLocaleString()}
                           {ev.location ? ` · ${ev.location}` : ""}
                         </div>
@@ -782,16 +782,16 @@ export function ConnectorsPanel({
         {showSetupPrompt && !gmailStatus?.connected && (
           <form
             onSubmit={handleSaveAndSignIn}
-            className="space-y-3 rounded-xl border border-white/10 bg-[#111118] p-4"
+            className="space-y-3 rounded-lg border border-line bg-card p-4"
           >
-            <div className="text-xs font-medium text-white">
+            <div className="text-xs font-medium text-ink">
               One-time Google Sign-In Client ID (optional — only needed for
               Gmail / Google Calendar)
             </div>
-            <p className="text-[11px] leading-relaxed text-zinc-400">
-              Add <code className="text-indigo-300">http://localhost:3000</code>{" "}
+            <p className="text-[11px] leading-relaxed text-quiet">
+              Add <code className="text-quiet">http://localhost:3000</code>{" "}
               to Authorized JavaScript origins (and{" "}
-              <code className="text-indigo-300">
+              <code className="text-quiet">
                 {gmailStatus?.redirectUri ??
                   "http://localhost:3000/api/gmail/callback"}
               </code>{" "}
@@ -803,7 +803,7 @@ export function ConnectorsPanel({
                 value={clientIdInput}
                 onChange={(e) => setClientIdInput(e.target.value)}
                 placeholder="Google OAuth Client ID (required)"
-                className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-ink"
                 required
               />
               <input
@@ -811,21 +811,21 @@ export function ConnectorsPanel({
                 value={clientSecretInput}
                 onChange={(e) => setClientSecretInput(e.target.value)}
                 placeholder="Client Secret (optional)"
-                className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                className="rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-ink"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowSetupPrompt(false)}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+                className="rounded-lg border border-line px-3 py-1.5 text-xs text-quiet hover:bg-card"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={signingIn}
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100"
+                className="inline-flex items-center gap-2 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
               >
                 <GoogleLogo />
                 Continue with Google
@@ -835,14 +835,14 @@ export function ConnectorsPanel({
         )}
 
         {/* Universal MCP Client Hub */}
-        <section className="rounded-2xl border border-violet-500/30 bg-[#111118] p-5">
+        <section className="rounded-lg border border-line bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-                <Blocks className="h-5 w-5 text-violet-400" />
+              <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+                <Blocks className="h-5 w-5 text-quiet" />
                 Universal MCP Hub (Connect Any App via MCP)
               </h2>
-              <p className="mt-1 text-xs text-zinc-400">
+              <p className="mt-1 text-xs text-quiet">
                 Add stdio or HTTP/SSE MCP servers (Discord, Slack, GitHub,
                 Notion, Linear, Filesystem, or any custom MCP). Discovered tools
                 automatically become available to your Synapse Agent.
@@ -854,7 +854,7 @@ export function ConnectorsPanel({
                 setShowMcpForm((v) => !v);
                 setMcpError(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-paper hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               Add Custom MCP
@@ -864,17 +864,17 @@ export function ConnectorsPanel({
           {/* Categorized Presets Catalog */}
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-quiet">
                 Service Catalog ({mcpPresets.length} Ready Presets)
               </div>
               <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-quiet" />
                 <input
                   type="text"
                   value={presetSearch}
                   onChange={(e) => setPresetSearch(e.target.value)}
                   placeholder="Filter Notion, Jira, Todoist..."
-                  className="w-full rounded-lg border border-white/10 bg-[#09090d] py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-violet-500"
+                  className="w-full rounded-lg border border-line bg-paper py-1.5 pl-8 pr-2.5 text-xs text-ink placeholder:text-quiet outline-none focus:border-ink"
                 />
               </div>
             </div>
@@ -895,8 +895,8 @@ export function ConnectorsPanel({
                   onClick={() => setPresetCategory(cat)}
                   className={`rounded-full px-2.5 py-1 text-[11px] transition ${
                     presetCategory === cat
-                      ? "bg-violet-600 text-white"
-                      : "bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                      ? "bg-ink text-paper"
+                      : "bg-card text-quiet hover:bg-card hover:text-ink"
                   }`}
                 >
                   {cat}
@@ -923,14 +923,14 @@ export function ConnectorsPanel({
                     key={preset.id}
                     type="button"
                     onClick={() => applyPreset(preset)}
-                    className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#09090d] p-3 text-left transition hover:border-violet-500/50 hover:bg-violet-500/[0.07]"
+                    className="flex flex-col justify-between rounded-lg border border-line bg-paper p-3 text-left transition hover:border-ink hover:bg-card"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">
+                        <span className="text-xs font-semibold text-ink">
                           + {preset.name}
                         </span>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                        <span className="rounded bg-card px-1.5 py-0.5 text-[10px] text-quiet">
                           {preset.supportsOAuth
                             ? "OAuth"
                             : preset.transport === "stdio"
@@ -938,7 +938,7 @@ export function ConnectorsPanel({
                             : "HTTP"}
                         </span>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-zinc-400">
+                      <p className="mt-1 line-clamp-2 text-[11px] text-quiet">
                         {preset.description}
                       </p>
                     </div>
@@ -948,13 +948,13 @@ export function ConnectorsPanel({
           </div>
 
           {mcpNotice && (
-            <div className="mt-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-200">
+            <div className="mt-3 rounded-lg border border-line bg-card p-2.5 text-xs text-ink">
               {mcpNotice}
             </div>
           )}
 
           {mcpError && (
-            <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-200">
+            <div className="mt-3 rounded-lg border border-line bg-card p-2.5 text-xs text-ink">
               {mcpError}
             </div>
           )}
@@ -962,10 +962,10 @@ export function ConnectorsPanel({
           {showMcpForm && (
             <form
               onSubmit={handleAddMcp}
-              className="mt-4 space-y-3 rounded-xl border border-violet-500/30 bg-[#09090d] p-4"
+              className="mt-4 space-y-3 rounded-lg border border-line bg-paper p-4"
             >
               {presetHint && (
-                <div className="rounded-lg border border-violet-500/20 bg-violet-500/10 px-3 py-2 text-[11px] text-violet-200">
+                <div className="rounded-lg border border-line bg-card px-3 py-2 text-[11px] text-ink">
                   {presetHint}
                 </div>
               )}
@@ -975,7 +975,7 @@ export function ConnectorsPanel({
                   value={mcpName}
                   onChange={(e) => setMcpName(e.target.value)}
                   placeholder="Server Name (e.g. Discord)"
-                  className="rounded-lg border border-white/10 bg-[#111117] px-3 py-2 text-xs text-white outline-none focus:border-violet-500"
+                  className="rounded-lg border border-line bg-card px-3 py-2 text-xs text-ink outline-none focus:border-ink"
                   required
                 />
                 <input
@@ -983,14 +983,14 @@ export function ConnectorsPanel({
                   value={mcpCategory}
                   onChange={(e) => setMcpCategory(e.target.value)}
                   placeholder="Category (e.g. Messaging)"
-                  className="rounded-lg border border-white/10 bg-[#111117] px-3 py-2 text-xs text-white outline-none focus:border-violet-500"
+                  className="rounded-lg border border-line bg-card px-3 py-2 text-xs text-ink outline-none focus:border-ink"
                 />
                 <select
                   value={mcpTransport}
                   onChange={(e) =>
                     setMcpTransport(e.target.value as McpTransportType)
                   }
-                  className="rounded-lg border border-white/10 bg-[#111117] px-3 py-2 text-xs text-white outline-none focus:border-violet-500"
+                  className="rounded-lg border border-line bg-card px-3 py-2 text-xs text-ink outline-none focus:border-ink"
                 >
                   <option value="stdio">stdio (Local npx / binary)</option>
                   <option value="http">Streamable HTTP (Remote MCP)</option>
@@ -1006,7 +1006,7 @@ export function ConnectorsPanel({
                       value={mcpCommand}
                       onChange={(e) => setMcpCommand(e.target.value)}
                       placeholder="Command (e.g. npx)"
-                      className="rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                      className="rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
                       required
                     />
                     <input
@@ -1014,7 +1014,7 @@ export function ConnectorsPanel({
                       value={mcpArgs}
                       onChange={(e) => setMcpArgs(e.target.value)}
                       placeholder="Args (e.g. -y @iqai/mcp-discord)"
-                      className="sm:col-span-2 rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                      className="sm:col-span-2 rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
                     />
                   </div>
                   <textarea
@@ -1022,7 +1022,7 @@ export function ConnectorsPanel({
                     value={mcpEnvText}
                     onChange={(e) => setMcpEnvText(e.target.value)}
                     placeholder="Env vars, one per line: KEY=VALUE (e.g. DISCORD_TOKEN=...)"
-                    className="w-full rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
                   />
                 </div>
               ) : (
@@ -1032,7 +1032,7 @@ export function ConnectorsPanel({
                     value={mcpUrl}
                     onChange={(e) => setMcpUrl(e.target.value)}
                     placeholder="Remote MCP URL (e.g. https://mcp.slack.com/mcp)"
-                    className="w-full rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
                     required
                   />
                   <textarea
@@ -1040,7 +1040,7 @@ export function ConnectorsPanel({
                     value={mcpHeadersText}
                     onChange={(e) => setMcpHeadersText(e.target.value)}
                     placeholder="HTTP Headers, one per line: Authorization: Bearer ..."
-                    className="w-full rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
                   />
                 </div>
               )}
@@ -1049,14 +1049,14 @@ export function ConnectorsPanel({
                 <button
                   type="button"
                   onClick={() => setShowMcpForm(false)}
-                  className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+                  className="rounded-lg border border-line px-3 py-1.5 text-xs text-quiet hover:bg-card"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={mcpBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-1.5 text-xs font-medium text-paper hover:opacity-90 disabled:opacity-50"
                 >
                   {mcpBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Connect &amp; Discover Tools
@@ -1068,7 +1068,7 @@ export function ConnectorsPanel({
           {/* Connected MCP Servers */}
           <div className="mt-4 space-y-3">
             {mcpServers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 p-5 text-center text-xs text-zinc-500">
+              <div className="rounded-lg border border-dashed border-line p-5 text-center text-xs text-quiet">
                 No MCP servers connected yet. Pick a preset above or click{" "}
                 <strong>Add Custom MCP</strong> to connect Discord, Slack,
                 GitHub, Notion, Linear, or any other tool.
@@ -1077,17 +1077,17 @@ export function ConnectorsPanel({
               mcpServers.map((srv) => (
                 <div
                   key={srv.id}
-                  className="rounded-xl border border-white/10 bg-[#09090d] p-4"
+                  className="rounded-lg border border-line bg-paper p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-white">
+                      <span className="text-sm font-semibold text-ink">
                         {srv.name}
                       </span>
-                      <span className="rounded bg-violet-500/20 px-2 py-0.5 font-mono text-[10px] text-violet-300">
+                      <span className="rounded bg-card px-2 py-0.5 font-mono text-[10px] text-quiet">
                         {srv.transport}
                       </span>
-                      <span className="rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-400">
+                      <span className="rounded bg-card px-2 py-0.5 text-[10px] text-quiet">
                         {srv.tools.length} tool(s)
                       </span>
                     </div>
@@ -1096,7 +1096,7 @@ export function ConnectorsPanel({
                       {srv.pendingAuthUrl && (
                         <a
                           href={srv.pendingAuthUrl}
-                          className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-sky-500"
+                          className="inline-flex items-center gap-1 rounded-lg bg-ink px-2.5 py-1 text-[11px] font-medium text-paper hover:opacity-90"
                         >
                           <ExternalLink className="h-3 w-3" />
                           Authorize via OAuth
@@ -1117,7 +1117,7 @@ export function ConnectorsPanel({
                             )
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/5"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11px] text-quiet hover:bg-card"
                       >
                         <RefreshCw className="h-3 w-3" />
                         Refresh Tools
@@ -1132,8 +1132,8 @@ export function ConnectorsPanel({
                         }
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
                           srv.enabled
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                            : "border-white/10 text-zinc-500"
+                            ? "border-line bg-card text-ink"
+                            : "border-line text-quiet"
                         }`}
                       >
                         <Power className="h-3 w-3" />
@@ -1147,7 +1147,7 @@ export function ConnectorsPanel({
                             serverId: srv.id,
                           })
                         }
-                        className="rounded-lg p-1.5 text-zinc-500 hover:bg-white/5 hover:text-rose-400"
+                        className="rounded-lg p-1.5 text-quiet hover:bg-card hover:text-ink"
                         aria-label={`Remove ${srv.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1156,7 +1156,7 @@ export function ConnectorsPanel({
                   </div>
 
                   {srv.lastError && (
-                    <div className="mt-2 text-[11px] text-rose-300">
+                    <div className="mt-2 text-[11px] text-ink">
                       Last error: {srv.lastError}
                     </div>
                   )}
@@ -1176,9 +1176,9 @@ export function ConnectorsPanel({
                             setToolResult(null);
                           }}
                           title={tool.description}
-                          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#111117] px-2 py-1 font-mono text-[11px] text-zinc-300 hover:border-violet-500/50 hover:text-white"
+                          className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 font-mono text-[11px] text-quiet hover:border-ink hover:text-ink"
                         >
-                          <Wrench className="h-3 w-3 text-violet-400" />
+                          <Wrench className="h-3 w-3 text-quiet" />
                           {tool.name}
                         </button>
                       ))}
@@ -1192,16 +1192,16 @@ export function ConnectorsPanel({
           {runningTool && (
             <form
               onSubmit={handleRunMcpTool}
-              className="mt-4 space-y-2.5 rounded-xl border border-violet-500/30 bg-[#09090d] p-4"
+              className="mt-4 space-y-2.5 rounded-lg border border-line bg-paper p-4"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-mono text-violet-300">
+                <span className="font-mono text-quiet">
                   Run MCP Tool: {runningTool.toolName}
                 </span>
                 <button
                   type="button"
                   onClick={() => setRunningTool(null)}
-                  className="text-zinc-400 hover:text-white"
+                  className="text-quiet hover:text-ink"
                 >
                   Close
                 </button>
@@ -1211,29 +1211,29 @@ export function ConnectorsPanel({
                 value={toolArgsJson}
                 onChange={(e) => setToolArgsJson(e.target.value)}
                 placeholder='{"channelId": "..."}'
-                className="w-full rounded-lg border border-white/10 bg-[#111117] px-3 py-2 font-mono text-xs text-white outline-none focus:border-violet-500"
+                className="w-full rounded-lg border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink"
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-xs text-zinc-300">
+                <label className="flex items-center gap-2 text-xs text-quiet">
                   <input
                     type="checkbox"
                     checked={toolIngest}
                     onChange={(e) => setToolIngest(e.target.checked)}
-                    className="accent-violet-500"
+                    className="accent-ink"
                   />
                   Also distill output into MemRooms
                 </label>
                 <button
                   type="submit"
                   disabled={mcpBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-violet-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-paper hover:opacity-90"
                 >
                   <Play className="h-3 w-3" />
                   Execute Tool
                 </button>
               </div>
               {toolResult !== null && (
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-[#111117] p-3 font-mono text-[11px] text-emerald-300">
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-card p-3 font-mono text-[11px] text-ink">
                   {toolResult}
                 </pre>
               )}
@@ -1243,37 +1243,37 @@ export function ConnectorsPanel({
 
         {/* Upcoming Channels */}
         <div>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-quiet">
             Next Messaging Bridges
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/10 bg-[#111117] p-4 opacity-85">
+            <div className="rounded-lg border border-line bg-card p-4 opacity-85">
               <div className="flex items-center justify-between">
-                <MessageCircle className="h-5 w-5 text-emerald-400" />
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-zinc-400">
+                <MessageCircle className="h-5 w-5 text-ink" />
+                <span className="rounded-full bg-card px-2 py-0.5 text-[10px] text-quiet">
                   Next
                 </span>
               </div>
-              <h3 className="mt-3 text-sm font-semibold text-white">
+              <h3 className="mt-3 text-sm font-semibold text-ink">
                 WhatsApp (Mautrix Bridge)
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              <p className="mt-1 text-xs leading-relaxed text-quiet">
                 Route Matrix/Mautrix-WhatsApp bridge events straight into
                 MemRooms.
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#111117] p-4 opacity-85">
+            <div className="rounded-lg border border-line bg-card p-4 opacity-85">
               <div className="flex items-center justify-between">
-                <Send className="h-5 w-5 text-sky-400" />
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-zinc-400">
+                <Send className="h-5 w-5 text-quiet" />
+                <span className="rounded-full bg-card px-2 py-0.5 text-[10px] text-quiet">
                   Next
                 </span>
               </div>
-              <h3 className="mt-3 text-sm font-semibold text-white">
+              <h3 className="mt-3 text-sm font-semibold text-ink">
                 Telegram Connector
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              <p className="mt-1 text-xs leading-relaxed text-quiet">
                 Ingest DMs, saved messages, and channels via Telegram or
                 Telegram MCP.
               </p>
