@@ -1,16 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowUp,
-  Boxes,
-  ChevronDown,
-  ChevronRight,
-  GitBranch,
-  Loader2,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { AgentMessage, AgentThread, MemRoomTrace } from "@/types/synapse";
 
 interface AgentWorkspaceProps {
@@ -28,20 +19,33 @@ const STARTER_QUERIES = [
   "Summarize everything in my travel and finance rooms.",
 ];
 
+function renderFormattedText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={index} className="font-medium text-ink">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={index}>{part}</span>;
+  });
+}
+
 function TraceInspector({ trace }: { trace: MemRoomTrace }) {
   const [open, setOpen] = useState(true);
 
   return (
-    <div className="mt-3 rounded-xl border border-indigo-500/25 bg-[#0a0a10]">
+    <div className="card mt-4">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-medium text-indigo-300"
+        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-xs text-quiet transition-colors duration-200 hover:text-ink"
       >
-        <span className="flex items-center gap-2">
-          <GitBranch className="h-3.5 w-3.5" />
-          MemRooms Recall Trace · {trace.matchedRooms.length} room(s) ·{" "}
-          {trace.recalledShards.length} shard(s) · {trace.providerUsed}
+        <span>
+          How this was found · {trace.matchedRooms.length} rooms ·{" "}
+          {trace.recalledShards.length} notes · {trace.providerUsed}
         </span>
         {open ? (
           <ChevronDown className="h-3.5 w-3.5" />
@@ -51,79 +55,59 @@ function TraceInspector({ trace }: { trace: MemRoomTrace }) {
       </button>
 
       {open && (
-        <div className="space-y-3 border-t border-white/10 p-3 text-xs">
+        <div className="space-y-5 border-t border-line px-4 py-4 text-xs">
           <div>
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              <Search className="h-3 w-3" />
-              1. Prompt Contexts & Searchable Tokens
+            <div className="mb-2 text-[11px] tracking-wide text-quiet">
+              01 · What you asked
             </div>
-            <div className="space-y-1.5">
-              {trace.decomposedContexts.map((ctx, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-2"
-                >
-                  <div className="font-medium text-zinc-200">{ctx.label}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {ctx.subjects.map((s) => (
-                      <span
-                        key={`sub-${s}`}
-                        className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] text-cyan-300"
-                      >
-                        subj:{s}
-                      </span>
-                    ))}
-                    {ctx.objects.map((o) => (
-                      <span
-                        key={`obj-${o}`}
-                        className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] text-violet-300"
-                      >
-                        obj:{o}
-                      </span>
-                    ))}
-                    {ctx.nouns.map((n) => (
-                      <span
-                        key={`noun-${n}`}
-                        className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300"
-                      >
-                        {n}
-                      </span>
-                    ))}
-                    {ctx.timeHints.map((t) => (
-                      <span
-                        key={`time-${t}`}
-                        className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300"
-                      >
-                        time:{t}
-                      </span>
-                    ))}
+            <div className="space-y-2">
+              {trace.decomposedContexts.map((ctx, idx) => {
+                const terms = Array.from(
+                  new Set([
+                    ...ctx.subjects,
+                    ...ctx.objects,
+                    ...ctx.nouns,
+                    ...ctx.timeHints,
+                  ])
+                );
+                return (
+                  <div key={idx} className="border-t border-line pt-2">
+                    <div className="text-ink">{ctx.label}</div>
+                    {terms.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {terms.map((term, termIdx) => (
+                          <span
+                            key={`${idx}-${termIdx}-${term}`}
+                            className="rounded-[6px] border border-line bg-paper px-2 py-0.5 text-[11px] text-quiet"
+                          >
+                            {term}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              <Boxes className="h-3 w-3" />
-              2. Matched MemRooms (Multi-Room Lookup)
+            <div className="mb-2 text-[11px] tracking-wide text-quiet">
+              02 · Rooms used
             </div>
             {trace.matchedRooms.length === 0 ? (
-              <div className="text-[11px] text-zinc-500">
-                No matching rooms indexed yet.
-              </div>
+              <div className="text-quiet">No rooms yet.</div>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="space-y-1.5">
                 {trace.matchedRooms.map((room) => (
-                  <span
-                    key={room.id}
-                    className="rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2 py-1 text-[11px] text-indigo-200"
-                  >
+                  <div key={room.id} className="text-ink">
                     {room.name}{" "}
-                    <span className="text-indigo-400">
-                      (score {room.score}: {room.matchedTokens.join(", ")})
-                    </span>
-                  </span>
+                    {room.matchedTokens.length > 0 && (
+                      <span className="text-quiet">
+                        · {room.matchedTokens.join(", ")}
+                      </span>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -131,83 +115,19 @@ function TraceInspector({ trace }: { trace: MemRoomTrace }) {
 
           {trace.recalledShards.length > 0 && (
             <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                3. Recalled Shards
+              <div className="mb-2 text-[11px] tracking-wide text-quiet">
+                03 · Notes used
               </div>
-              <div className="space-y-1.5">
-                  {trace.recalledShards.map((shard) => (
-                  <div
-                    key={shard.id}
-                    className="rounded-lg border border-white/10 bg-[#12121a] p-2 text-[11px]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-emerald-300">
-                        {shard.tie}
-                      </span>
-                      <span className="font-mono text-[10px] text-zinc-400">
-                        {shard.timeAnchor} · [{shard.roomIds.join(", ")}]
+              <div className="space-y-3">
+                {trace.recalledShards.map((shard) => (
+                  <div key={shard.id} className="border-t border-line pt-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-ink">{shard.tie}</span>
+                      <span className="text-[11px] text-quiet">
+                        {shard.timeAnchor} · {shard.roomIds.join(", ")}
                       </span>
                     </div>
-                    <p className="mt-1 text-zinc-300">{shard.fact}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {trace.dispatchedCommands && trace.dispatchedCommands.length > 0 && (
-            <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                4. Dispatched PC Skills (Synapse Inter)
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {trace.dispatchedCommands.map((cmd) => (
-                  <span
-                    key={cmd.id}
-                    className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 font-mono text-[11px] text-emerald-200"
-                  >
-                    {cmd.skill} ({cmd.status})
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {trace.calendarActions && trace.calendarActions.length > 0 && (
-            <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Google Calendar Actions
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {trace.calendarActions.map((ca, idx) => (
-                  <span
-                    key={idx}
-                    className="rounded-md border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[11px] text-sky-200"
-                  >
-                    {ca.action}: {ca.summary} ({ca.status})
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {trace.mcpCalls && trace.mcpCalls.length > 0 && (
-            <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                MCP Tool Calls
-              </div>
-              <div className="space-y-1.5">
-                {trace.mcpCalls.map((mc, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-2 text-[11px]"
-                  >
-                    <div className="font-mono text-violet-200">
-                      {mc.serverName} :: {mc.toolName} ({mc.ok ? "ok" : "error"})
-                    </div>
-                    <div className="mt-1 line-clamp-3 text-zinc-300">
-                      {mc.output}
-                    </div>
+                    <p className="mt-1 text-quiet">{shard.fact}</p>
                   </div>
                 ))}
               </div>
@@ -254,55 +174,45 @@ export function AgentWorkspace({
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-6 py-3.5">
-        <div>
-          <h1 className="text-sm font-semibold text-white">{thread.title}</h1>
-          <p className="text-xs text-zinc-400">
-            Two-stage MemRooms Agent · Prompt Decomposition → Multi-Room Recall
-          </p>
-        </div>
+    <div className="flex h-full flex-col bg-paper">
+      <header className="border-b border-line px-6 py-5 sm:px-8">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-baseline justify-between gap-4">
+          <h1 className="font-serif text-xl text-ink">{thread.title}</h1>
 
-        <button
-          type="button"
-          onClick={onOpenMemRooms}
-          className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300 transition hover:border-indigo-500/40 hover:bg-indigo-500/10"
-        >
-          <Boxes className="h-3.5 w-3.5 text-indigo-400" />
-          {roomCount} Rooms · {shardCount} Shards
-        </button>
+          <button type="button" onClick={onOpenMemRooms} className="btn-quiet">
+            {roomCount} rooms · {shardCount} notes
+          </button>
+        </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div className="flex-1 overflow-y-auto px-6 py-8 sm:px-8">
         {thread.messages.length === 0 ? (
-          <div className="mx-auto flex max-w-2xl flex-col items-center pt-8 text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 ring-1 ring-indigo-500/30">
-              <Sparkles className="h-6 w-6 text-indigo-400" />
-            </div>
-            <h2 className="text-xl font-semibold text-white">
-              Synapse MemRooms Agent
+          <div className="mx-auto flex max-w-2xl flex-col pt-10 sm:pt-16">
+            <h2 className="font-serif text-3xl text-ink sm:text-4xl">
+              Just ask.
             </h2>
-            <p className="mt-2 max-w-lg text-sm text-zinc-400">
-              Ask a question across your synced emails and distilled rooms.
-              Synapse decomposes your prompt into searchable contexts, routes to
-              multiple MemRooms together, and answers with full recall traces.
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-quiet">
+              Ask about your mail and the notes saved in your rooms.
             </p>
 
-            <div className="mt-7 grid w-full gap-3 text-left sm:grid-cols-3">
-              {STARTER_QUERIES.map((q) => (
+            <div className="mt-12 flex flex-col">
+              {STARTER_QUERIES.map((q, index) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => setInput(q)}
-                  className="rounded-xl border border-white/10 bg-[#111117] p-3.5 text-xs leading-relaxed text-zinc-300 transition hover:border-indigo-500/40 hover:bg-indigo-500/5"
+                  className="cursor-pointer border-t border-line py-4 text-left text-sm leading-relaxed text-ink transition-opacity duration-200 last:border-b hover:opacity-70"
                 >
+                  <span className="mr-3 text-quiet tabular-nums">
+                    0{index + 1}
+                  </span>
                   {q}
                 </button>
               ))}
             </div>
           </div>
         ) : (
-          <div className="mx-auto max-w-3xl space-y-5">
+          <div className="mx-auto max-w-2xl space-y-8">
             {thread.messages.map((msg: AgentMessage) => (
               <div
                 key={msg.id}
@@ -311,14 +221,14 @@ export function AgentWorkspace({
                 }`}
               >
                 <div
-                  className={`max-w-[92%] rounded-2xl px-4 py-3 sm:max-w-[85%] ${
+                  className={
                     msg.role === "user"
-                      ? "bg-indigo-600 text-white"
-                      : "border border-white/10 bg-[#121219] text-zinc-100"
-                  }`}
+                      ? "card max-w-[92%] px-4 py-3 text-ink sm:max-w-[85%]"
+                      : "max-w-[92%] text-ink sm:max-w-[85%]"
+                  }
                 >
                   <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                    {msg.content}
+                    {renderFormattedText(msg.content)}
                   </div>
                   {msg.role === "assistant" && msg.trace && (
                     <TraceInspector trace={msg.trace} />
@@ -328,38 +238,34 @@ export function AgentWorkspace({
             ))}
 
             {isSending && (
-              <div className="flex justify-start">
-                <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#121219] px-4 py-3 text-xs text-zinc-400">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
-                  Decomposing prompt & routing across MemRooms...
-                </div>
-              </div>
+              <p className="text-sm text-quiet">Looking through your notes…</p>
             )}
             <div ref={bottomRef} />
           </div>
         )}
       </div>
 
-      <div className="border-t border-white/10 bg-[#0b0b10] p-4">
-        <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
-          <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-[#121219] p-2 focus-within:border-indigo-500/60">
-            <textarea
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask across your MemRooms (e.g. 'What did Sarah say about the invoice and when is Berlin?')"
-              className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-white placeholder-zinc-500 outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || isSending}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Send prompt"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-          </div>
+      <div className="border-t border-line px-6 py-5 sm:px-8">
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto flex max-w-2xl items-end gap-3"
+        >
+          <textarea
+            rows={2}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Just ask."
+            className="field max-h-40 resize-none"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || isSending}
+            className="btn"
+            aria-label="Send prompt"
+          >
+            Send
+          </button>
         </form>
       </div>
     </div>

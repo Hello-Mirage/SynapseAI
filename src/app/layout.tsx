@@ -1,5 +1,18 @@
 import type { Metadata } from "next";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Synapse — Personal Automation & MemRooms Agent",
@@ -13,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+    <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
+      <body className="antialiased selection:bg-[#E6DCC8] selection:text-ink">
         {children}
       </body>
     </html>
