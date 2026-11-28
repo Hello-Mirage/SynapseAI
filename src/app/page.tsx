@@ -1,4 +1,5 @@
 import { SynapseApp } from "@/components/SynapseApp";
+import { getAutopilotPublicState } from "@/lib/autopilot";
 import { getCalendarStatus } from "@/lib/calendar";
 import { toPublicInterState } from "@/lib/inter";
 import { MCP_PRESETS } from "@/lib/mcp";
@@ -28,21 +29,32 @@ interface PageProps {
 }
 
 export default async function HomePage({ searchParams }: PageProps) {
-  const [params, threads, db, config, tokens, interDb, calStatus, mcpDb] =
-    await Promise.all([
-      searchParams,
-      getAgentThreads(),
-      getMemRoomsDb(),
-      getSynapseConfig(),
-      getGmailTokens(),
-      getInterDb(),
-      getCalendarStatus(),
-      getMcpDb(),
-    ]);
+  const [
+    params,
+    threads,
+    db,
+    config,
+    tokens,
+    interDb,
+    calStatus,
+    mcpDb,
+    autopilotState,
+  ] = await Promise.all([
+    searchParams,
+    getAgentThreads(),
+    getMemRoomsDb(),
+    getSynapseConfig(),
+    getGmailTokens(),
+    getInterDb(),
+    getCalendarStatus(),
+    getMcpDb(),
+    getAutopilotPublicState(),
+  ]);
 
   const rawView = params.view;
   const initialView: ActiveView =
     rawView === "agent" ||
+    rawView === "autopilot" ||
     rawView === "memrooms" ||
     rawView === "inter" ||
     rawView === "connectors" ||
@@ -103,6 +115,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       initialMcpPresets={MCP_PRESETS}
       initialConfig={toPublicConfig(config)}
       initialInterState={toPublicInterState(interDb)}
+      initialAutopilotState={autopilotState}
     />
   );
 }

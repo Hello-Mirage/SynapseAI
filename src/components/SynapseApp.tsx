@@ -6,6 +6,7 @@ import type { McpPreset } from "@/lib/mcp";
 import {
   ActiveView,
   AgentThread,
+  AutopilotPublicState,
   CalendarStatus,
   GmailStatus,
   InterPublicState,
@@ -16,6 +17,7 @@ import {
   PublicSynapseConfig,
 } from "@/types/synapse";
 import { AgentWorkspace } from "./AgentWorkspace";
+import { AutopilotPanel } from "./AutopilotPanel";
 import { ConnectorsPanel } from "./ConnectorsPanel";
 import { InterPanel } from "./InterPanel";
 import { MemRoomsExplorer } from "./MemRoomsExplorer";
@@ -33,6 +35,7 @@ interface SynapseAppProps {
   initialMcpPresets: McpPreset[];
   initialConfig: PublicSynapseConfig;
   initialInterState: InterPublicState;
+  initialAutopilotState: AutopilotPublicState;
 }
 
 export function SynapseApp({
@@ -46,6 +49,7 @@ export function SynapseApp({
   initialMcpPresets,
   initialConfig,
   initialInterState,
+  initialAutopilotState,
 }: SynapseAppProps) {
   const [activeView, setActiveView] = useState<ActiveView>(initialView);
   const [threads, setThreads] = useState<AgentThread[]>(initialThreads);
@@ -62,6 +66,8 @@ export function SynapseApp({
   const [config, setConfig] = useState<PublicSynapseConfig | null>(initialConfig);
   const [interState, setInterState] =
     useState<InterPublicState>(initialInterState);
+  const [autopilotState, setAutopilotState] =
+    useState<AutopilotPublicState>(initialAutopilotState);
   const [oauthNotice, setOauthNotice] = useState<{
     type: "success" | "error";
     message: string;
@@ -78,17 +84,33 @@ export function SynapseApp({
     }
   }, []);
 
+  const refreshAutopilot = useCallback(async () => {
+    const res = await fetch("/api/autopilot");
+    if (res.ok) {
+      setAutopilotState((await res.json()) as AutopilotPublicState);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
-    const [agentRes, memRes, gmailRes, calRes, mcpRes, settingsRes, interRes] =
-      await Promise.all([
-        fetch("/api/agent"),
-        fetch("/api/memrooms"),
-        fetch("/api/gmail/status"),
-        fetch("/api/calendar"),
-        fetch("/api/mcp"),
-        fetch("/api/settings"),
-        fetch("/api/inter/status"),
-      ]);
+    const [
+      agentRes,
+      memRes,
+      gmailRes,
+      calRes,
+      mcpRes,
+      settingsRes,
+      interRes,
+      autoRes,
+    ] = await Promise.all([
+      fetch("/api/agent"),
+      fetch("/api/memrooms"),
+      fetch("/api/gmail/status"),
+      fetch("/api/calendar"),
+      fetch("/api/mcp"),
+      fetch("/api/settings"),
+      fetch("/api/inter/status"),
+      fetch("/api/autopilot"),
+    ]);
 
     if (agentRes.ok) {
       const data = (await agentRes.json()) as { threads: AgentThread[] };
@@ -113,6 +135,9 @@ export function SynapseApp({
     }
     if (interRes.ok) {
       setInterState((await interRes.json()) as InterPublicState);
+    }
+    if (autoRes.ok) {
+      setAutopilotState((await autoRes.json()) as AutopilotPublicState);
     }
   }, []);
 
@@ -360,6 +385,23 @@ export function SynapseApp({
     return data;
   };
 
+  const handleAutopilotAction = async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/autopilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as AutopilotPublicState & {
+      state?: AutopilotPublicState;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "Autopilot request failed.");
+    }
+    setAutopilotState(data.state ?? data);
+    await refreshAll();
+  };
+
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100">
       <Sidebar
@@ -373,6 +415,7 @@ export function SynapseApp({
         roomCount={db.rooms.length}
         shardCount={db.shards.length}
         mcpCount={mcpServers.filter((s) => s.enabled).length}
+        autopilotEnabled={autopilotState.enabled}
         interConnected={interState.connected}
         gmailStatus={gmailStatus}
         config={config}
@@ -402,6 +445,14 @@ export function SynapseApp({
               onSendMessage={handleSendMessage}
               isSending={isSending}
               onOpenMemRooms={() => setActiveView("memrooms")}
+            />
+          )}
+
+          {activeView === "autopilot" && (
+            <AutopilotPanel
+              state={autopilotState}
+              onRefresh={refreshAutopilot}
+              onAction={handleAutopilotAction}
             />
           )}
 

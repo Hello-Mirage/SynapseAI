@@ -3,6 +3,7 @@ import crypto from "crypto";
 import path from "path";
 import {
   AgentThread,
+  AutopilotDatabase,
   GmailTokens,
   InterDatabase,
   McpDatabase,
@@ -20,6 +21,7 @@ const GMAIL_TOKENS_FILE = path.join(DATA_DIR, "gmail-tokens.json");
 const THREADS_FILE = path.join(DATA_DIR, "threads.json");
 const INTER_FILE = path.join(DATA_DIR, "inter.json");
 const MCP_FILE = path.join(DATA_DIR, "mcp.json");
+const AUTOPILOT_FILE = path.join(DATA_DIR, "autopilot.json");
 
 async function ensureDataDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -311,4 +313,48 @@ export function toPublicMcpServer(server: McpServerConfig): McpPublicServer {
     lastError: server.lastError,
     createdAt: server.createdAt,
   };
+}
+
+export function generateWebhookSecret(): string {
+  return `syn_wh_${crypto.randomBytes(12).toString("hex")}`;
+}
+
+export async function getAutopilotDb(): Promise<AutopilotDatabase> {
+  const existing = await readJsonFile<AutopilotDatabase>(AUTOPILOT_FILE);
+  if (existing && typeof existing.enabled === "boolean") {
+    return {
+      enabled: existing.enabled,
+      pollIntervalSec: existing.pollIntervalSec || 60,
+      gmailQuery: existing.gmailQuery || "newer_than:3d",
+      webhookSecret: existing.webhookSecret || generateWebhookSecret(),
+      rules: {
+        autoDistillToMemRooms: existing.rules?.autoDistillToMemRooms ?? true,
+        autoScheduleCalendar: existing.rules?.autoScheduleCalendar ?? true,
+        autoRunMcpTasks: existing.rules?.autoRunMcpTasks ?? false,
+        autoNotifyInterPc: existing.rules?.autoNotifyInterPc ?? false,
+      },
+      lastRunAt: existing.lastRunAt,
+      lastError: existing.lastError,
+      logs: Array.isArray(existing.logs) ? existing.logs : [],
+    };
+  }
+  const initial: AutopilotDatabase = {
+    enabled: false,
+    pollIntervalSec: 60,
+    gmailQuery: "newer_than:3d",
+    webhookSecret: generateWebhookSecret(),
+    rules: {
+      autoDistillToMemRooms: true,
+      autoScheduleCalendar: true,
+      autoRunMcpTasks: false,
+      autoNotifyInterPc: false,
+    },
+    logs: [],
+  };
+  await writeJsonFile(AUTOPILOT_FILE, initial);
+  return initial;
+}
+
+export async function saveAutopilotDb(db: AutopilotDatabase): Promise<void> {
+  await writeJsonFile(AUTOPILOT_FILE, db);
 }

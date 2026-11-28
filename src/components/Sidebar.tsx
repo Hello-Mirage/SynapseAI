@@ -12,6 +12,7 @@ import {
   Settings,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import {
   ActiveView,
@@ -31,6 +32,7 @@ interface SidebarProps {
   roomCount: number;
   shardCount: number;
   mcpCount: number;
+  autopilotEnabled: boolean;
   interConnected: boolean;
   gmailStatus: GmailStatus | null;
   config: PublicSynapseConfig | null;
@@ -49,6 +51,7 @@ export function Sidebar({
   roomCount,
   shardCount,
   mcpCount,
+  autopilotEnabled,
   interConnected,
   gmailStatus,
   config,
@@ -62,6 +65,12 @@ export function Sidebar({
     badge?: string;
   }[] = [
     { id: "agent", label: "Synapse Agent", icon: MessageSquare },
+    {
+      id: "autopilot",
+      label: "Autopilot",
+      icon: Zap,
+      badge: autopilotEnabled ? "ON" : undefined,
+    },
     {
       id: "memrooms",
       label: "MemRooms",

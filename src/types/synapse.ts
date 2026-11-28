@@ -1,4 +1,10 @@
-export type ActiveView = "agent" | "memrooms" | "inter" | "connectors" | "settings";
+export type ActiveView =
+  | "agent"
+  | "autopilot"
+  | "memrooms"
+  | "inter"
+  | "connectors"
+  | "settings";
 
 export type InterSkillName =
   | "system_info"
@@ -96,7 +102,7 @@ export interface PublicSynapseConfig {
 }
 
 export interface ShardSource {
-  channel: "gmail" | "calendar" | "mcp" | "manual" | "sample";
+  channel: "gmail" | "calendar" | "mcp" | "webhook" | "manual" | "sample";
   externalId?: string;
   from?: string;
   subject?: string;
@@ -292,4 +298,49 @@ export interface McpPublicServer {
 
 export interface McpDatabase {
   servers: McpServerConfig[];
+}
+
+export interface AutopilotRules {
+  autoDistillToMemRooms: boolean;
+  autoScheduleCalendar: boolean;
+  autoRunMcpTasks: boolean;
+  autoNotifyInterPc: boolean;
+}
+
+export interface AutopilotRunLog {
+  id: string;
+  triggerSource: "gmail" | "webhook" | "calendar" | "manual";
+  eventTitle: string;
+  from: string;
+  distilledRooms: string[];
+  distilledShardsCount: number;
+  calendarActions: CalendarActionTrace[];
+  mcpActions: McpToolTrace[];
+  interActions: string[];
+  summary: string;
+  status: "completed" | "partial" | "skipped";
+  createdAt: string;
+}
+
+export interface AutopilotDatabase {
+  enabled: boolean;
+  pollIntervalSec: number;
+  gmailQuery: string;
+  webhookSecret: string;
+  rules: AutopilotRules;
+  lastRunAt?: string;
+  lastError?: string;
+  logs: AutopilotRunLog[];
+}
+
+export interface AutopilotPublicState {
+  enabled: boolean;
+  pollIntervalSec: number;
+  gmailQuery: string;
+  webhookSecret: string;
+  rules: AutopilotRules;
+  lastRunAt?: string;
+  lastError?: string;
+  isTicking: boolean;
+  logs: AutopilotRunLog[];
 }
