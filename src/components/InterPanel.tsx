@@ -1,27 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Camera,
-  Check,
-  Clipboard,
-  Copy,
-  Globe,
-  Keyboard,
-  Laptop,
-  Mic,
-  MousePointer,
-  PowerOff,
-  RefreshCw,
-  Terminal,
-  Trash2,
-} from "lucide-react";
 import { InterPublicState, InterSkillName } from "@/types/synapse";
 
 interface InterPanelProps {
   state: InterPublicState;
   onRefresh: () => Promise<void>;
   onAction: (payload: Record<string, unknown>) => Promise<void>;
+}
+
+function formatTime(iso?: string): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 export function InterPanel({ state, onRefresh, onAction }: InterPanelProps) {
@@ -85,292 +77,262 @@ export function InterPanel({ state, onRefresh, onAction }: InterPanelProps) {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-6 py-6">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold text-white">
-              Synapse Inter (PC Client & Computer Use)
-            </h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Pair your local Tauri Rust client (<code className="text-indigo-300">synapse-inter</code>)
-              to authorize desktop Computer Use skills and stream voice chunks
-              from your global hotkey listener.
+    <div className="flex h-full flex-col overflow-y-auto bg-paper text-ink">
+      <div className="mx-auto w-full max-w-3xl space-y-10 pb-12">
+        <header className="flex flex-wrap items-baseline justify-between gap-4">
+          <div className="max-w-xl">
+            <h1 className="font-serif text-2xl text-ink">Voice</h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-quiet">
+              Pair your computer, then speak. Synapse writes down what you say
+              and can do things for you.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 text-xs">
             <span
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
-                state.connected
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                  : "border-white/10 bg-white/5 text-zinc-400"
+              className={`h-1.5 w-1.5 rounded-full ${
+                state.connected ? "bg-ink" : "bg-quiet"
               }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  state.connected ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"
-                }`}
-              />
-              {state.connected
-                ? `Connected · ${state.device?.deviceName}`
-                : "Disconnected"}
+            />
+            <span className={state.connected ? "text-ink" : "text-quiet"}>
+              {state.connected ? "Connected" : "Not connected"}
             </span>
           </div>
-        </div>
+        </header>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+          <div className="rounded-[8px] border border-line bg-card px-4 py-3 text-xs text-ink">
             {error}
           </div>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-indigo-500/30 bg-[#111118] p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Laptop className="h-4 w-4 text-indigo-400" />
-                Desktop Pairing & Connection Guard
-              </h2>
-              {state.connected && (
-                <button
-                  type="button"
-                  onClick={() => void onAction({ action: "disconnect" })}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/5 hover:text-rose-300"
-                >
-                  <PowerOff className="h-3.5 w-3.5" />
-                  Disconnect
-                </button>
-              )}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#09090d] p-3.5">
-              <div>
-                <div className="text-[11px] text-zinc-500">Pairing Code</div>
-                <div className="mt-0.5 font-mono text-lg font-bold tracking-wider text-indigo-300">
-                  {state.pairingCode}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCode()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onAction({ action: "regenerate-code" })}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  New Code
-                </button>
-              </div>
-            </div>
-
-            {state.device ? (
-              <div className="mt-3 space-y-2 text-xs text-zinc-400">
-                <div>
-                  Device:{" "}
-                  <span className="text-zinc-200">
-                    {state.device.deviceName} ({state.device.platform})
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {state.device.enabledSkills.map((sk) => (
-                    <span
-                      key={sk}
-                      className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[10px] text-indigo-300"
-                    >
-                      {sk}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-                Launch <code className="text-indigo-300">synapse-inter</code> on
-                your PC, enter your Synapse URL and this pairing code, and click{" "}
-                <strong>Connect</strong>. Skills remain locked until connected.
-              </p>
+        <section className="border-t border-line pt-8">
+          <div className="flex items-center justify-between">
+            <h2 className="font-sans text-xs uppercase tracking-wider text-quiet">
+              01 Pair
+            </h2>
+            {state.connected && (
+              <button
+                type="button"
+                onClick={() => void onAction({ action: "disconnect" })}
+                className="btn-quiet text-xs"
+              >
+                Disconnect
+              </button>
             )}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#111117] p-5">
-            <h2 className="text-sm font-semibold text-white">
-              Dispatch Computer Use Skill
-            </h2>
-            <p className="mt-1 text-xs text-zinc-400">
-              Send a skill directly to your connected PC (or ask the Synapse
-              Agent in natural language).
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono text-2xl tracking-wider text-ink">
+                {state.pairingCode}
+              </div>
+              <p className="mt-1 text-xs text-quiet">
+                Enter this code in the Synapse app on your computer.
+              </p>
+            </div>
+            <div className="flex items-center gap-4">
               <button
                 type="button"
-                disabled={!state.connected || busy}
-                onClick={() => void dispatchSkill("screenshot", {})}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white hover:bg-indigo-600 disabled:opacity-40"
+                onClick={() => void handleCopyCode()}
+                className="btn-quiet text-xs"
               >
-                <Camera className="h-3.5 w-3.5" />
-                Screenshot
+                {copied ? "Copied" : "Copy"}
               </button>
               <button
                 type="button"
-                disabled={!state.connected || busy}
-                onClick={() => void dispatchSkill("system_info", {})}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white hover:bg-indigo-600 disabled:opacity-40"
+                onClick={() => void onAction({ action: "regenerate-code" })}
+                className="btn-quiet text-xs"
               >
-                <Laptop className="h-3.5 w-3.5" />
-                System Info
-              </button>
-              <button
-                type="button"
-                disabled={!state.connected || busy}
-                onClick={() => void dispatchSkill("clipboard_read", {})}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white hover:bg-indigo-600 disabled:opacity-40"
-              >
-                <Clipboard className="h-3.5 w-3.5" />
-                Read Clipboard
+                New Code
               </button>
             </div>
-
-            <form onSubmit={handleCustomDispatch} className="mt-4 space-y-2.5">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select
-                  value={selectedSkill}
-                  onChange={(e) =>
-                    setSelectedSkill(e.target.value as InterSkillName)
-                  }
-                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-                >
-                  <option value="open_url">Open URL</option>
-                  <option value="open_app">Open App</option>
-                  <option value="keyboard_action">Keyboard Type / Press</option>
-                  <option value="mouse_action">Mouse Move / Click</option>
-                  <option value="clipboard_write">Write Clipboard</option>
-                  <option value="run_shell">Run PowerShell Command</option>
-                </select>
-                <input
-                  type="text"
-                  value={argText}
-                  onChange={(e) => setArgText(e.target.value)}
-                  placeholder={
-                    selectedSkill === "open_url"
-                      ? "https://example.com"
-                      : selectedSkill === "open_app"
-                      ? "notepad or calc"
-                      : selectedSkill === "mouse_action"
-                      ? "x,y (e.g. 500,300)"
-                      : selectedSkill === "run_shell"
-                      ? "Get-Date"
-                      : "Text or payload"
-                  }
-                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              {(selectedSkill === "keyboard_action" ||
-                selectedSkill === "mouse_action") && (
-                <input
-                  type="text"
-                  value={argExtra}
-                  onChange={(e) => setArgExtra(e.target.value)}
-                  placeholder={
-                    selectedSkill === "keyboard_action"
-                      ? "Optional special key (enter, tab, escape)"
-                      : "left_click | right_click | double_click | move"
-                  }
-                  className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-                />
-              )}
-
-              <button
-                type="submit"
-                disabled={!state.connected || busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
-              >
-                {selectedSkill === "open_url" ? (
-                  <Globe className="h-3.5 w-3.5" />
-                ) : selectedSkill === "keyboard_action" ? (
-                  <Keyboard className="h-3.5 w-3.5" />
-                ) : selectedSkill === "mouse_action" ? (
-                  <MousePointer className="h-3.5 w-3.5" />
-                ) : (
-                  <Terminal className="h-3.5 w-3.5" />
-                )}
-                Execute on Connected PC
-              </button>
-            </form>
           </div>
+
+          {state.device ? (
+            <div className="mt-5 space-y-2 border-t border-line pt-4 text-xs text-quiet">
+              <div>
+                Device:{" "}
+                <span className="text-ink">
+                  {state.device.deviceName} ({state.device.platform})
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {state.device.enabledSkills.map((sk) => (
+                  <span
+                    key={sk}
+                    className="rounded-[6px] border border-line px-2 py-0.5 font-mono text-[11px] text-quiet"
+                  >
+                    {sk}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ol className="mt-5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-quiet">
+              <li>
+                Open <code className="font-mono text-ink">synapse-inter</code> on
+                your computer.
+              </li>
+              <li>Enter your Synapse URL and this pairing code.</li>
+              <li>
+                Click <span className="text-ink">Connect</span>. Skills stay
+                locked until connected.
+              </li>
+            </ol>
+          )}
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[#111117] p-5">
+        <section className="border-t border-line pt-8">
+          <h2 className="font-sans text-xs uppercase tracking-wider text-quiet">
+            02 Try a skill
+          </h2>
+          <p className="mt-2 text-xs text-quiet">
+            Send a command directly to your connected computer, or ask the Agent
+            in plain words.
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!state.connected || busy}
+              onClick={() => void dispatchSkill("screenshot", {})}
+              className="rounded-[6px] border border-line bg-transparent px-3 py-1.5 text-xs text-ink transition-colors duration-150 hover:border-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line"
+            >
+              Screenshot
+            </button>
+            <button
+              type="button"
+              disabled={!state.connected || busy}
+              onClick={() => void dispatchSkill("system_info", {})}
+              className="rounded-[6px] border border-line bg-transparent px-3 py-1.5 text-xs text-ink transition-colors duration-150 hover:border-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line"
+            >
+              System Info
+            </button>
+            <button
+              type="button"
+              disabled={!state.connected || busy}
+              onClick={() => void dispatchSkill("clipboard_read", {})}
+              className="rounded-[6px] border border-line bg-transparent px-3 py-1.5 text-xs text-ink transition-colors duration-150 hover:border-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line"
+            >
+              Read Clipboard
+            </button>
+          </div>
+
+          <form onSubmit={handleCustomDispatch} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                value={selectedSkill}
+                onChange={(e) =>
+                  setSelectedSkill(e.target.value as InterSkillName)
+                }
+                className="field text-xs"
+              >
+                <option value="open_url">Open URL</option>
+                <option value="open_app">Open App</option>
+                <option value="keyboard_action">Keyboard Type / Press</option>
+                <option value="mouse_action">Mouse Move / Click</option>
+                <option value="clipboard_write">Write Clipboard</option>
+                <option value="run_shell">Run PowerShell Command</option>
+              </select>
+              <input
+                type="text"
+                value={argText}
+                onChange={(e) => setArgText(e.target.value)}
+                placeholder={
+                  selectedSkill === "open_url"
+                    ? "https://example.com"
+                    : selectedSkill === "open_app"
+                    ? "notepad or calc"
+                    : selectedSkill === "mouse_action"
+                    ? "x,y (e.g. 500,300)"
+                    : selectedSkill === "run_shell"
+                    ? "Get-Date"
+                    : "Text or payload"
+                }
+                className="field text-xs"
+              />
+            </div>
+
+            {(selectedSkill === "keyboard_action" ||
+              selectedSkill === "mouse_action") && (
+              <input
+                type="text"
+                value={argExtra}
+                onChange={(e) => setArgExtra(e.target.value)}
+                placeholder={
+                  selectedSkill === "keyboard_action"
+                    ? "Optional special key (enter, tab, escape)"
+                    : "left_click | right_click | double_click | move"
+                }
+                className="field text-xs"
+              />
+            )}
+
+            <button
+              type="submit"
+              disabled={!state.connected || busy}
+              className="btn text-xs"
+            >
+              Execute on Connected PC
+            </button>
+          </form>
+        </section>
+
+        <section className="border-t border-line pt-8">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Mic className="h-4 w-4 text-violet-400" />
-              Live Voice Hotkey Sessions (Silence-Chunked Stream)
+            <h2 className="font-sans text-xs uppercase tracking-wider text-quiet">
+              03 Live words
             </h2>
             <button
               type="button"
               onClick={() => void onAction({ action: "clear-history" })}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-white/5 hover:text-rose-300"
+              className="btn-quiet text-xs"
             >
-              <Trash2 className="h-3 w-3" />
               Clear Logs
             </button>
           </div>
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             {state.voiceSessions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-500">
-                Press your hotkey in Synapse Inter to start listening. Silence
-                chunks stream here step-by-step until you press Enter.
+              <div className="rounded-[8px] border border-dashed border-line p-8 text-center text-xs text-quiet">
+                Press your hotkey. Your words appear here as you speak.
               </div>
             ) : (
               state.voiceSessions.map((vs) => (
                 <div
                   key={vs.id}
-                  className="rounded-xl border border-white/10 bg-[#09090d] p-3.5 text-xs"
+                  className="border-b border-line pb-4 text-xs last:border-b-0 last:pb-0"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-violet-300">
-                      {vs.id} · {vs.chunks.length} chunk(s)
+                  <div className="flex items-center justify-between text-quiet">
+                    <span>
+                      {formatTime(vs.startedAt) || vs.id} · {vs.chunks.length}{" "}
+                      {vs.chunks.length === 1 ? "line" : "lines"}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] ${
-                        vs.status === "listening"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-white/10 text-zinc-400"
-                      }`}
+                      className={
+                        vs.status === "listening" ? "text-ink" : "text-quiet"
+                      }
                     >
                       {vs.status}
                     </span>
                   </div>
-                  <div className="mt-2 space-y-1">
+                  <div className="mt-2 space-y-1.5">
                     {vs.chunks.map((c) => (
-                      <div key={c.index} className="text-zinc-300">
-                        <span className="font-mono text-[10px] text-zinc-500">
-                          [chunk {c.index} · {c.providerUsed}]
-                        </span>{" "}
-                        {c.transcript}
+                      <div
+                        key={c.index}
+                        className="flex items-baseline justify-between gap-4 text-sm text-ink"
+                      >
+                        <span>{c.transcript}</span>
+                        <span className="shrink-0 text-[11px] text-quiet">
+                          {formatTime(c.createdAt)}
+                        </span>
                       </div>
                     ))}
                   </div>
                   {vs.agentReply && (
-                    <div className="mt-2 border-t border-white/10 pt-2 text-emerald-300">
-                      <strong>Synapse Reply:</strong> {vs.agentReply}
+                    <div className="mt-3 border-l border-line pl-3 text-xs leading-relaxed text-ink">
+                      <span className="text-quiet">Synapse: </span>
+                      {vs.agentReply}
                     </div>
                   )}
                 </div>
@@ -379,66 +341,66 @@ export function InterPanel({ state, onRefresh, onAction }: InterPanelProps) {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[#111117] p-5">
-          <h2 className="text-sm font-semibold text-white">
-            Skill Execution Feed
+        <section className="border-t border-line pt-8">
+          <h2 className="font-sans text-xs uppercase tracking-wider text-quiet">
+            04 What happened
           </h2>
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-3">
             {state.commands.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-500">
-                No Computer Use skills dispatched yet.
+              <div className="rounded-[8px] border border-dashed border-line p-8 text-center text-xs text-quiet">
+                Nothing run yet.
               </div>
             ) : (
               state.commands.map((cmd) => (
-                <div
-                  key={cmd.id}
-                  className="rounded-xl border border-white/10 bg-[#09090d] p-3.5 text-xs"
-                >
+                <div key={cmd.id} className="card p-4 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono text-[11px] text-indigo-300">
-                        {cmd.skill}
-                      </span>
-                      <span className="text-[11px] text-zinc-500">
-                        by {cmd.requestedBy}
-                      </span>
+                    <div className="flex items-center gap-2 text-quiet">
+                      <span className="font-mono text-ink">{cmd.skill}</span>
+                      <span>·</span>
+                      <span>by {cmd.requestedBy}</span>
+                      {(cmd.completedAt || cmd.createdAt) && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            {formatTime(cmd.completedAt ?? cmd.createdAt)}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        cmd.status === "completed"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : cmd.status === "failed" || cmd.status === "rejected"
-                          ? "bg-rose-500/20 text-rose-300"
-                          : "bg-amber-500/20 text-amber-300"
-                      }`}
+                      className={
+                        cmd.status === "completed" ? "text-ink" : "text-quiet"
+                      }
                     >
                       {cmd.status}
                     </span>
                   </div>
 
                   {Object.keys(cmd.args).length > 0 && (
-                    <pre className="mt-2 overflow-x-auto rounded bg-white/[0.03] p-2 font-mono text-[11px] text-zinc-400">
+                    <pre className="mt-2.5 overflow-x-auto border-t border-line pt-2.5 font-mono text-[11px] text-quiet">
                       {JSON.stringify(cmd.args)}
                     </pre>
                   )}
 
                   {cmd.output && (
-                    <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-white/[0.03] p-2 font-mono text-[11px] text-zinc-200">
+                    <pre className="mt-2.5 max-h-48 overflow-auto whitespace-pre-wrap border-t border-line pt-2.5 font-mono text-[11px] text-ink">
                       {cmd.output}
                     </pre>
                   )}
 
                   {cmd.error && (
-                    <div className="mt-2 text-rose-300">{cmd.error}</div>
+                    <div className="mt-2.5 border-t border-line pt-2.5 text-ink">
+                      Error: {cmd.error}
+                    </div>
                   )}
 
                   {cmd.screenshotBase64 && (
-                    <div className="mt-3 overflow-hidden rounded-lg border border-white/10">
+                    <div className="mt-3 overflow-hidden rounded-[6px] border border-line bg-paper p-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`data:image/png;base64,${cmd.screenshotBase64}`}
                         alt="Captured PC screen"
-                        className="max-h-80 w-full object-contain bg-black"
+                        className="max-h-80 w-full object-contain"
                       />
                     </div>
                   )}

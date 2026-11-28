@@ -361,7 +361,7 @@ export function SynapseApp({
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100">
+    <div className="flex h-dvh w-full overflow-hidden bg-paper text-ink">
       <Sidebar
         activeView={activeView}
         onSelectView={setActiveView}
@@ -380,20 +380,20 @@ export function SynapseApp({
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 lg:hidden">
+      <main className="flex min-w-0 flex-1 flex-col bg-paper">
+        <div className="flex items-center justify-between border-b border-line bg-paper px-5 py-3 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-white/5"
+            className="btn-quiet text-xs"
           >
             <Menu className="h-4 w-4" />
             Menu
           </button>
-          <span className="text-xs font-semibold text-white">Synapse</span>
+          <span className="wordmark text-xs">Synapse</span>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 px-6 py-6 sm:px-10 sm:py-8 lg:px-12 lg:py-10">
           {activeView === "agent" && activeThread && (
             <AgentWorkspace
               thread={activeThread}

@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  Boxes,
-  Calendar,
-  Cpu,
-  Laptop,
-  MailCheck,
-  MessageSquare,
-  Plug,
-  Plus,
-  Settings,
-  Trash2,
-  X,
-} from "lucide-react";
+import { X } from "lucide-react";
 import {
   ActiveView,
   AgentThread,
@@ -58,74 +46,51 @@ export function Sidebar({
   const navItems: {
     id: ActiveView;
     label: string;
-    icon: typeof MessageSquare;
     badge?: string;
   }[] = [
-    { id: "agent", label: "Synapse Agent", icon: MessageSquare },
+    { id: "agent", label: "Agent" },
     {
       id: "memrooms",
-      label: "MemRooms",
-      icon: Boxes,
-      badge: `${roomCount}r · ${shardCount}s`,
+      label: "Memory",
+      badge: `${roomCount} rooms · ${shardCount} shards`,
     },
     {
       id: "inter",
-      label: "Synapse Inter",
-      icon: Laptop,
-      badge: interConnected ? "PC Live" : undefined,
+      label: "Voice",
+      badge: interConnected ? "Live" : undefined,
     },
     {
       id: "connectors",
       label: "Connectors",
-      icon: Plug,
-      badge: mcpCount > 0 ? `${mcpCount} MCP` : gmailStatus?.connected ? "Google On" : undefined,
+      badge:
+        mcpCount > 0
+          ? `${mcpCount} MCP`
+          : gmailStatus?.connected
+            ? "Google on"
+            : undefined,
     },
-    { id: "settings", label: "Settings", icon: Settings },
+    { id: "settings", label: "Settings" },
   ];
 
   const content = (
-    <aside className="flex h-full w-72 flex-col border-r border-white/10 bg-[#0d0d12]">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 shadow-lg shadow-indigo-500/25">
-            <Cpu className="h-4 w-4 text-white" />
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-white">
-              Synapse
-            </div>
-            <div className="text-[11px] text-zinc-400">
-              Automation & MemRooms
-            </div>
-          </div>
+    <aside className="flex h-full w-72 flex-col border-r border-line bg-paper text-ink">
+      <div className="flex items-start justify-between border-b border-line px-6 py-6">
+        <div>
+          <div className="wordmark text-sm">Synapse</div>
+          <div className="mt-1.5 text-xs text-quiet">Just ask.</div>
         </div>
         <button
           type="button"
           onClick={onCloseMobile}
-          className="rounded-md p-1 text-zinc-400 hover:bg-white/10 hover:text-white lg:hidden"
+          className="btn-quiet p-1 lg:hidden"
           aria-label="Close sidebar"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="p-3">
-        <button
-          type="button"
-          onClick={() => {
-            onNewThread();
-            onCloseMobile();
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-indigo-500"
-        >
-          <Plus className="h-4 w-4" />
-          New Agent Thread
-        </button>
-      </div>
-
-      <nav className="space-y-1 px-3" aria-label="Primary navigation">
+      <nav className="space-y-1.5 px-6 pt-5" aria-label="Primary navigation">
         {navItems.map((item) => {
-          const Icon = item.icon;
           const active = activeView === item.id;
           return (
             <button
@@ -135,18 +100,19 @@ export function Sidebar({
                 onSelectView(item.id);
                 onCloseMobile();
               }}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
-                active
-                  ? "bg-white/10 font-medium text-white"
-                  : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+              className={`flex w-full items-center justify-between py-2 text-sm transition-colors duration-150 ${
+                active ? "font-medium text-ink" : "text-quiet hover:text-ink"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 text-indigo-400" />
+              <span
+                className={
+                  active ? "underline decoration-ink underline-offset-4" : ""
+                }
+              >
                 {item.label}
               </span>
               {item.badge && (
-                <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
+                <span className="text-xs font-normal text-quiet">
                   {item.badge}
                 </span>
               )}
@@ -155,21 +121,32 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="mt-5 flex-1 overflow-y-auto px-3">
-        <div className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          Agent Threads
+      <div className="mt-6 flex-1 overflow-y-auto px-6">
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              onNewThread();
+              onCloseMobile();
+            }}
+            className="btn-quiet"
+          >
+            New conversation
+          </button>
         </div>
-        <div className="space-y-1">
+
+        <div className="mb-2.5 text-xs text-quiet">Conversations</div>
+        <div className="space-y-2">
           {threads.map((thread) => {
             const isSelected =
               activeView === "agent" && thread.id === activeThreadId;
             return (
               <div
                 key={thread.id}
-                className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition ${
+                className={`group flex items-center justify-between border-l py-1 pl-3 text-sm transition-colors duration-150 ${
                   isSelected
-                    ? "bg-indigo-500/15 text-white ring-1 ring-indigo-500/30"
-                    : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                    ? "border-ink font-medium text-ink"
+                    : "border-transparent text-quiet hover:text-ink"
                 }`}
               >
                 <button
@@ -187,10 +164,10 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={() => onDeleteThread(thread.id)}
-                    className="ml-2 rounded p-1 text-zinc-500 opacity-0 transition hover:bg-white/10 hover:text-rose-400 group-hover:opacity-100"
+                    className="ml-2 text-xs text-quiet opacity-0 transition-opacity duration-150 hover:text-ink hover:underline hover:underline-offset-3 group-hover:opacity-100"
                     aria-label={`Delete ${thread.title}`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
                   </button>
                 )}
               </div>
@@ -199,40 +176,28 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-white/10 p-3 text-xs">
-        <div className="flex items-center justify-between rounded-lg bg-[#13131b] px-3 py-2">
-          <span className="text-zinc-400">AI Mode</span>
-          <span className="font-mono text-[11px] text-indigo-300">
-            {config?.provider ?? "auto"}
-          </span>
-        </div>
-        <div className="flex items-center justify-between rounded-lg bg-[#13131b] px-3 py-2">
-          <span className="flex items-center gap-1.5 text-zinc-400">
-            <MailCheck className="h-3.5 w-3.5 text-emerald-400" />
-            Gmail
-          </span>
-          <span
-            className={`text-[11px] font-medium ${
-              gmailStatus?.connected ? "text-emerald-400" : "text-zinc-500"
-            }`}
-          >
-            {gmailStatus?.connected ? "Connected" : "Optional"}
-          </span>
-        </div>
-        <div className="flex items-center justify-between rounded-lg bg-[#13131b] px-3 py-2">
-          <span className="flex items-center gap-1.5 text-zinc-400">
-            <Calendar className="h-3.5 w-3.5 text-sky-400" />
-            Calendar
-          </span>
-          <span
-            className={`text-[11px] font-medium ${
-              gmailStatus?.calendarConnected
-                ? "text-emerald-400"
-                : "text-zinc-500"
-            }`}
-          >
-            {gmailStatus?.calendarConnected ? "Connected" : "Optional"}
-          </span>
+      <div className="border-t border-line px-6 py-4 text-xs">
+        <div className="divide-y divide-line">
+          <div className="flex items-center justify-between py-2">
+            <span className="text-quiet">AI Mode</span>
+            <span className="text-ink">{config?.provider ?? "auto"}</span>
+          </div>
+          <div className="flex items-center justify-between py-2">
+            <span className="text-quiet">Gmail</span>
+            <span className={gmailStatus?.connected ? "text-ink" : "text-quiet"}>
+              {gmailStatus?.connected ? "Connected" : "Optional"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between py-2">
+            <span className="text-quiet">Calendar</span>
+            <span
+              className={
+                gmailStatus?.calendarConnected ? "text-ink" : "text-quiet"
+              }
+            >
+              {gmailStatus?.calendarConnected ? "Connected" : "Optional"}
+            </span>
+          </div>
         </div>
       </div>
     </aside>
@@ -244,7 +209,7 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            className="fixed inset-0 bg-ink/20 transition-opacity duration-200"
             onClick={onCloseMobile}
           />
           <div className="relative z-10 h-full">{content}</div>
