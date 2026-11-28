@@ -143,7 +143,7 @@ export function SynapseApp({
 
   useEffect(() => {
     if (window.location.search) {
-      window.history.replaceState({}, "", "/");
+      window.history.replaceState({}, "", "/workspace");
     }
   }, []);
 
@@ -264,6 +264,8 @@ export function SynapseApp({
   const handleSyncGmail = async (options: {
     maxResults: number;
     query: string;
+    allowMore?: boolean;
+    pageToken?: string;
   }) => {
     const res = await fetch("/api/gmail/sync", {
       method: "POST",
@@ -275,6 +277,7 @@ export function SynapseApp({
       fetched: number;
       ingested: number;
       skipped: number;
+      nextPageToken?: string;
       createdShards: MemShard[];
       touchedRooms: MemRoom[];
     };

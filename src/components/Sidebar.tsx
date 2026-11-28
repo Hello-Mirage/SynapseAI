@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { X } from "lucide-react";
+import { SynapseLogo } from "@/components/SynapseLogo";
 import {
   ActiveView,
   AgentThread,
@@ -83,7 +85,13 @@ export function Sidebar({
     <aside className="flex h-full w-72 flex-col border-r border-line bg-paper text-ink">
       <div className="flex items-start justify-between border-b border-line px-6 py-6">
         <div>
-          <div className="wordmark text-sm">Synapse</div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 hover:opacity-75"
+          >
+            <SynapseLogo className="h-6 w-6 shrink-0" />
+            <span className="wordmark text-sm">Synapse</span>
+          </Link>
           <div className="mt-1.5 text-xs text-quiet">Just ask.</div>
         </div>
         <button

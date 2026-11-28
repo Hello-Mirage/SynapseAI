@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     if (format === "json") {
       return NextResponse.json({ error: message }, { status: 400 });
     }
-    const redirectUrl = new URL("/", req.nextUrl.origin);
+    const redirectUrl = new URL("/workspace", req.nextUrl.origin);
     redirectUrl.searchParams.set("view", "connectors");
     redirectUrl.searchParams.set("gmail_error", message);
     return NextResponse.redirect(redirectUrl);

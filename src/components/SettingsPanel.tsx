@@ -233,7 +233,7 @@ export function SettingsPanel({ config, onSaveConfig }: SettingsPanelProps) {
                   type="text"
                   value={geminiModel}
                   onChange={(e) => setGeminiModel(e.target.value)}
-                  placeholder="gemini-2.5-flash"
+                  placeholder="gemini-3.8-flash"
                   className={inputClass}
                 />
               </div>

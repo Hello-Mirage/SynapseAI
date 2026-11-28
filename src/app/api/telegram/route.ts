@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+import { processIncomingEvent } from "@/lib/autopilot";
+import {
+  getBillsDb,
+  getFollowupsDb,
+  saveTelegramConfig,
+} from "@/lib/store";
+import {
+  getTelegramBotStatus,
+  pollTelegramUpdates,
+  resolveApprovalAction,
+  sendTelegramApprovalRequest,
+  verifyAndDetectTelegram,
+} from "@/lib/telegram";
+
+export async function GET() {
+  try {
+    const [telegram, bills, followups] = await Promise.all([
+      getTelegramBotStatus(),
+      getBillsDb(),
+      getFollowupsDb(),
+    ]);
+    return NextResponse.json({ telegram, bills, followups });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to load Telegram status.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      action: "configure" | "poll" | "test" | "resolve";
+      botToken?: string;
+      chatId?: string;
+      decision?: "approve" | "reject";
+      kind?: "bill" | "followup";
+      id?: string;
+    };
+
+    if (body.action === "configure") {
+      if (body.chatId?.trim()) {
+        await saveTelegramConfig({
+          ...(body.botToken?.trim() ? { botToken: body.botToken.trim() } : {}),
+          chatId: body.chatId.trim(),
+        });
+      }
+      const status = await verifyAndDetectTelegram(body.botToken);
+      if (status.error) {
+        return NextResponse.json({ error: status.error, status }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true, status });
+    }
+
+    if (body.action === "poll") {
+      const res = await pollTelegramUpdates(async (tgInput) => {
+        const log = await processIncomingEvent({
+          triggerSource: "webhook",
+          externalId: tgInput.externalId,
+          from: tgInput.from,
+          subject: tgInput.subject,
+          body: tgInput.body,
+        });
+        return log.summary;
+      });
+      const status = await getTelegramBotStatus();
+      return NextResponse.json({ ok: true, ...res, status });
+    }
+
+    if (body.action === "test") {
+      const sent = await sendTelegramApprovalRequest({
+        kind: "bill",
+        id: "test-preview",
+        title: "🧪 Synapse Telegram Bot Test",
+        lines: [
+          "Bot approval flow is connected.",
+          "Real bills & follow-up drafts will appear here with Approve / Reject buttons.",
+        ],
+      });
+      if (!sent.ok) {
+        return NextResponse.json(
+          { error: sent.error || "Could not send test message." },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({ ok: true, messageId: sent.messageId });
+    }
+
+    if (body.action === "resolve") {
+      if (!body.decision || !body.kind || !body.id) {
+        return NextResponse.json(
+          { error: "decision, kind, and id are required." },
+          { status: 400 }
+        );
+      }
+      const outcome = await resolveApprovalAction({
+        action: body.decision,
+        kind: body.kind,
+        id: body.id,
+      });
+      if (!outcome.ok) {
+        return NextResponse.json({ error: outcome.message }, { status: 404 });
+      }
+      return NextResponse.json(outcome);
+    }
+
+    return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Telegram action failed.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

@@ -21,7 +21,7 @@
 
 html {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+  scrollbar-color: var(--color-quiet) transparent;
 }
 
 body {
@@ -43,23 +43,34 @@ pre {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Thin, light scrollbar */
+/* Minimal warm-stone dot-style scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 ::-webkit-scrollbar-thumb {
-  background: var(--color-line);
+  background: var(--color-quiet);
   border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  min-height: 12px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-quiet);
+  background: var(--color-ink);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /*
@@ -163,4 +174,18 @@ pre {
     outline: 1px solid var(--color-ink);
     outline-offset: 3px;
   }
+}
+
+@keyframes flowDash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-dash {
+  stroke-dasharray: 5 7;
+  animation: flowDash 1.4s linear infinite;
 }

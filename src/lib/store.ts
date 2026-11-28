@@ -4,6 +4,8 @@ import path from "path";
 import {
   AgentThread,
   AutopilotDatabase,
+  BillRecord,
+  FollowupDraft,
   GmailTokens,
   InterDatabase,
   McpDatabase,
@@ -12,6 +14,8 @@ import {
   MemRoomsDatabase,
   PublicSynapseConfig,
   SynapseConfig,
+  TelegramBotConfig,
+  TelegramPublicState,
 } from "@/types/synapse";
 
 const DATA_DIR = path.join(process.cwd(), ".synapse-data");
@@ -22,6 +26,9 @@ const THREADS_FILE = path.join(DATA_DIR, "threads.json");
 const INTER_FILE = path.join(DATA_DIR, "inter.json");
 const MCP_FILE = path.join(DATA_DIR, "mcp.json");
 const AUTOPILOT_FILE = path.join(DATA_DIR, "autopilot.json");
+const BILLS_FILE = path.join(DATA_DIR, "bills.json");
+const FOLLOWUPS_FILE = path.join(DATA_DIR, "followups.json");
+const TELEGRAM_FILE = path.join(DATA_DIR, "telegram.json");
 
 async function ensureDataDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -164,8 +171,13 @@ export async function getSynapseConfig(): Promise<SynapseConfig> {
   const saved = (await readJsonFile<Partial<SynapseConfig>>(CONFIG_FILE)) ?? {};
   return {
     provider: saved.provider ?? "auto",
-    geminiApiKey: saved.geminiApiKey || process.env.GEMINI_API_KEY || "",
-    geminiModel: saved.geminiModel || process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    geminiApiKey:
+      saved.geminiApiKey ||
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_AI_STUDIO_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      "",
+    geminiModel: saved.geminiModel || process.env.GEMINI_MODEL || "gemini-3.8-flash",
     openaiApiKey: saved.openaiApiKey || process.env.OPENAI_API_KEY || "",
     openaiModel: saved.openaiModel || process.env.OPENAI_MODEL || "gpt-4o-mini",
     ollamaBaseUrl:
@@ -332,6 +344,8 @@ export async function getAutopilotDb(): Promise<AutopilotDatabase> {
         autoScheduleCalendar: existing.rules?.autoScheduleCalendar ?? true,
         autoRunMcpTasks: existing.rules?.autoRunMcpTasks ?? false,
         autoNotifyInterPc: existing.rules?.autoNotifyInterPc ?? false,
+        autoHandleBills: existing.rules?.autoHandleBills ?? true,
+        autoDraftFollowups: existing.rules?.autoDraftFollowups ?? true,
       },
       lastRunAt: existing.lastRunAt,
       lastError: existing.lastError,
@@ -348,6 +362,8 @@ export async function getAutopilotDb(): Promise<AutopilotDatabase> {
       autoScheduleCalendar: true,
       autoRunMcpTasks: false,
       autoNotifyInterPc: false,
+      autoHandleBills: true,
+      autoDraftFollowups: true,
     },
     logs: [],
   };
@@ -357,4 +373,52 @@ export async function getAutopilotDb(): Promise<AutopilotDatabase> {
 
 export async function saveAutopilotDb(db: AutopilotDatabase): Promise<void> {
   await writeJsonFile(AUTOPILOT_FILE, db);
+}
+
+export async function getBillsDb(): Promise<BillRecord[]> {
+  const existing = await readJsonFile<BillRecord[]>(BILLS_FILE);
+  return Array.isArray(existing) ? existing : [];
+}
+
+export async function saveBillsDb(bills: BillRecord[]): Promise<void> {
+  await writeJsonFile(BILLS_FILE, bills.slice(0, 100));
+}
+
+export async function getFollowupsDb(): Promise<FollowupDraft[]> {
+  const existing = await readJsonFile<FollowupDraft[]>(FOLLOWUPS_FILE);
+  return Array.isArray(existing) ? existing : [];
+}
+
+export async function saveFollowupsDb(followups: FollowupDraft[]): Promise<void> {
+  await writeJsonFile(FOLLOWUPS_FILE, followups.slice(0, 100));
+}
+
+export async function getTelegramConfig(): Promise<TelegramBotConfig> {
+  const saved = await readJsonFile<Partial<TelegramBotConfig>>(TELEGRAM_FILE);
+  return {
+    botToken: saved?.botToken || process.env.TELEGRAM_BOT_TOKEN || "",
+    chatId: saved?.chatId || process.env.TELEGRAM_CHAT_ID || "",
+    lastUpdateId: saved?.lastUpdateId,
+    botUsername: saved?.botUsername,
+  };
+}
+
+export async function saveTelegramConfig(
+  patch: Partial<TelegramBotConfig>
+): Promise<TelegramBotConfig> {
+  const current = (await readJsonFile<Partial<TelegramBotConfig>>(TELEGRAM_FILE)) ?? {};
+  const merged: Partial<TelegramBotConfig> = {
+    ...current,
+    ...patch,
+  };
+  await writeJsonFile(TELEGRAM_FILE, merged);
+  return getTelegramConfig();
+}
+
+export function toPublicTelegramState(cfg: TelegramBotConfig): TelegramPublicState {
+  return {
+    configured: Boolean(cfg.botToken && cfg.chatId),
+    chatId: cfg.chatId,
+    botUsername: cfg.botUsername,
+  };
 }

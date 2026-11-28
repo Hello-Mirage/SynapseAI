@@ -4,6 +4,7 @@ import {
   getCalendarStatus,
 } from "@/lib/calendar";
 import {
+  ALL_INTER_SKILLS,
   enqueueInterCommand,
   isInterDeviceConnected,
   matchFallbackSkillIntent,
@@ -23,6 +24,27 @@ import {
   McpToolTrace,
   MemRoomTrace,
 } from "@/types/synapse";
+
+async function waitForInterCommandResult(
+  commandId: string,
+  timeoutMs = 2000
+): Promise<InterCommand | null> {
+  if (process.env.VITEST || timeoutMs <= 0) {
+    const db = await getInterDb();
+    return db.commands.find((c) => c.id === commandId) ?? null;
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const db = await getInterDb();
+    const cmd = db.commands.find((c) => c.id === commandId);
+    if (cmd && (cmd.status === "completed" || cmd.status === "failed")) {
+      return cmd;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const db = await getInterDb();
+  return db.commands.find((c) => c.id === commandId) ?? null;
+}
 
 export async function runSynapseAgent(
   prompt: string,
@@ -92,8 +114,16 @@ export async function runSynapseAgent(
     activeMcpTools.length > 0;
 
   if (hasToolSurface) {
-    const sections: string[] = [
-      "You are Synapse, a personal automation agent backed by MemRooms memory, Google Calendar, MCP servers, and Synapse Inter Computer Use.",
+    const skillDetails = ALL_INTER_SKILLS.filter((s) =>
+      enabledSkills.includes(s.id)
+    ).map((s) => ({
+      skill: s.id,
+      label: s.label,
+      description: s.description,
+    }));
+
+    const baseSections: string[] = [
+      "You are Synapse, an autonomous iterative automation agent backed by MemRooms memory, Google Calendar, MCP servers, and Synapse Inter PC Computer Use skills.",
       `Current time: ${new Date().toISOString()}`,
       `Matched MemRooms: ${
         routing.matchedRooms.map((r) => `${r.name} (${r.id})`).join(", ") || "none"
@@ -102,7 +132,7 @@ export async function runSynapseAgent(
     ];
 
     if (calStatus.calendarConnected) {
-      sections.push(
+      baseSections.push(
         [
           "Google Calendar IS CONNECTED.",
           `Cached upcoming events (${calStatus.upcomingEvents.length}): ${JSON.stringify(
@@ -114,7 +144,7 @@ export async function runSynapseAgent(
     }
 
     if (activeMcpTools.length > 0) {
-      sections.push(
+      baseSections.push(
         [
           "Connected MCP Tools:",
           JSON.stringify(activeMcpTools.slice(0, 30), null, 2),
@@ -123,40 +153,75 @@ export async function runSynapseAgent(
       );
     }
 
-    if (interConnected && enabledSkills.length > 0) {
-      sections.push(
+    if (interConnected && skillDetails.length > 0) {
+      baseSections.push(
         [
           `Synapse Inter PC client IS CONNECTED (${interDb.device?.deviceName}).`,
-          `Enabled Computer Use skills: ${enabledSkills.join(", ")}.`,
+          `Enabled Computer Use Skills:\n${JSON.stringify(skillDetails, null, 2)}`,
           'You may include skillCalls: [{ "skill": "...", "args": {} }]',
         ].join("\n")
       );
     }
 
-    sections.push(
-      'Return strict JSON: { "reply": "concise message", "skillCalls": [], "mcpCalls": [], "calendarCalls": [] }'
+    baseSections.push(
+      'You can iterate step-by-step: if you need to run skills/tools first and inspect their output before answering, set "done": false and include skillCalls/mcpCalls/calendarCalls. When finished, set "done": true with your final "reply".\nReturn strict JSON: { "done": true | false, "reply": "concise message", "skillCalls": [], "mcpCalls": [], "calendarCalls": [] }'
     );
 
-    const llmJson = await callLLMJson<{
-      reply?: string;
-      skillCalls?: { skill: InterSkillName; args?: Record<string, unknown> }[];
-      mcpCalls?: {
-        serverId: string;
-        toolName: string;
-        args?: Record<string, unknown>;
-      }[];
-      calendarCalls?: {
-        action: "list" | "create";
-        summary?: string;
-        startIso?: string;
-        endIso?: string;
-        location?: string;
-      }[];
-    }>(sections.join("\n\n"), userPrompt);
+    const MAX_ITERATIONS = 4;
+    const observations: {
+      iteration: number;
+      skills: { skill: string; status: string; output?: string; error?: string }[];
+      calendar: CalendarActionTrace[];
+      mcp: McpToolTrace[];
+    }[] = [];
+    let anyLlmSuccess = false;
 
-    if (llmJson) {
+    for (let iter = 1; iter <= MAX_ITERATIONS; iter++) {
+      const iterPrompt =
+        observations.length > 0
+          ? `${userPrompt}\n\nPrevious iteration tool/skill observations:\n${JSON.stringify(
+              observations,
+              null,
+              2
+            )}\nDecide the next skillCalls/mcpCalls/calendarCalls or set "done": true and write the final reply.`
+          : userPrompt;
+
+      const llmJson = await callLLMJson<{
+        done?: boolean;
+        reply?: string;
+        skillCalls?: { skill: InterSkillName; args?: Record<string, unknown> }[];
+        mcpCalls?: {
+          serverId: string;
+          toolName: string;
+          args?: Record<string, unknown>;
+        }[];
+        calendarCalls?: {
+          action: "list" | "create";
+          summary?: string;
+          startIso?: string;
+          endIso?: string;
+          location?: string;
+        }[];
+      }>(baseSections.join("\n\n"), iterPrompt);
+
+      if (!llmJson) {
+        break;
+      }
+
+      anyLlmSuccess = true;
       providerUsed = llmJson.providerUsed;
-      replyText = llmJson.data.reply?.trim() ?? null;
+      if (llmJson.data.reply?.trim()) {
+        replyText = llmJson.data.reply.trim();
+      }
+
+      const stepSkills: {
+        skill: string;
+        status: string;
+        output?: string;
+        error?: string;
+      }[] = [];
+      const stepCalendar: CalendarActionTrace[] = [];
+      const stepMcp: McpToolTrace[] = [];
 
       for (const call of (llmJson.data.skillCalls ?? []).slice(0, 3)) {
         try {
@@ -165,9 +230,21 @@ export async function runSynapseAgent(
             call.args ?? {},
             "agent"
           );
-          dispatchedCommands.push(cmd);
-        } catch {
-          // Ignore disallowed skill
+          const settled = await waitForInterCommandResult(cmd.id);
+          const finalCmd = settled ?? cmd;
+          dispatchedCommands.push(finalCmd);
+          stepSkills.push({
+            skill: finalCmd.skill,
+            status: finalCmd.status,
+            output: finalCmd.output,
+            error: finalCmd.error,
+          });
+        } catch (err) {
+          stepSkills.push({
+            skill: call.skill,
+            status: "failed",
+            error: err instanceof Error ? err.message : "Skill disallowed",
+          });
         }
       }
 
@@ -180,26 +257,32 @@ export async function runSynapseAgent(
               endIso: calCall.endIso,
               location: calCall.location,
             });
-            calendarActions.push({
+            const traceItem: CalendarActionTrace = {
               action: "create",
               summary: ev.summary,
               start: ev.start,
               status: "created",
-            });
+            };
+            calendarActions.push(traceItem);
+            stepCalendar.push(traceItem);
           } else if (calCall.action === "list") {
             const events = await fetchUpcomingCalendarEvents(14, 10);
-            calendarActions.push({
+            const traceItem: CalendarActionTrace = {
               action: "list",
               summary: `Fetched ${events.length} upcoming event(s)`,
               status: "ok",
-            });
+            };
+            calendarActions.push(traceItem);
+            stepCalendar.push(traceItem);
           }
         } catch (err) {
-          calendarActions.push({
+          const traceItem: CalendarActionTrace = {
             action: calCall.action,
             summary: calCall.summary ?? "Calendar action",
             status: err instanceof Error ? err.message : "failed",
-          });
+          };
+          calendarActions.push(traceItem);
+          stepCalendar.push(traceItem);
         }
       }
 
@@ -210,41 +293,56 @@ export async function runSynapseAgent(
             toolName: mc.toolName,
             args: mc.args ?? {},
           });
-          mcpCalls.push({
+          const traceItem: McpToolTrace = {
             serverId: mc.serverId,
             serverName: res.serverName,
             toolName: res.toolName,
             args: mc.args ?? {},
             output: res.output.slice(0, 2000),
             ok: res.ok,
-          });
+          };
+          mcpCalls.push(traceItem);
+          stepMcp.push(traceItem);
         } catch (err) {
-          mcpCalls.push({
+          const traceItem: McpToolTrace = {
             serverId: mc.serverId,
             serverName: mc.serverId,
             toolName: mc.toolName,
             args: mc.args ?? {},
             output: err instanceof Error ? err.message : "MCP call failed",
             ok: false,
-          });
+          };
+          mcpCalls.push(traceItem);
+          stepMcp.push(traceItem);
         }
       }
 
-      // If live MCP or Calendar tool outputs returned data, synthesize a final grounded reply
-      if (mcpCalls.length > 0 || calendarActions.length > 0) {
-        const followup = await callLLMText(
-          "You are Synapse. Summarize the tool results concisely for the user.",
-          `User asked: ${prompt}\n\nInitial reply: ${
-            replyText ?? ""
-          }\n\nMCP results: ${JSON.stringify(
-            mcpCalls
-          )}\n\nCalendar actions: ${JSON.stringify(calendarActions)}`
-        );
-        if (followup) {
-          replyText = followup.text;
-        }
+      const madeToolCalls =
+        stepSkills.length > 0 || stepCalendar.length > 0 || stepMcp.length > 0;
+
+      if (madeToolCalls) {
+        observations.push({
+          iteration: iter,
+          skills: stepSkills,
+          calendar: stepCalendar,
+          mcp: stepMcp,
+        });
       }
-    } else {
+
+      if (llmJson.data.done === true || !madeToolCalls) {
+        break;
+      }
+    }
+
+    if (anyLlmSuccess && !replyText && observations.length > 0) {
+      const followup = await callLLMText(
+        "You are Synapse. Summarize the executed skill and tool results concisely for the user.",
+        `User asked: ${prompt}\n\nObservations: ${JSON.stringify(observations)}`
+      );
+      if (followup) {
+        replyText = followup.text;
+      }
+    } else if (!anyLlmSuccess) {
       // Deterministic offline fallback for PC skills + Calendar list
       if (interConnected) {
         const fallbackSkill = matchFallbackSkillIntent(prompt, enabledSkills);

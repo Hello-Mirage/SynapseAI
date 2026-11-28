@@ -13,6 +13,7 @@ const SKILLS = [
   { id: "run_shell", label: "PowerShell Exec" },
 ];
 
+const connDot = document.getElementById("conn-dot");
 const connBadge = document.getElementById("conn-badge");
 const pairForm = document.getElementById("pair-form");
 const connectedPanel = document.getElementById("connected-panel");
@@ -71,12 +72,14 @@ function renderStatus(status) {
   }
 
   if (status.connected) {
+    connDot?.classList.add("connected");
     connBadge.textContent = "Connected";
     connBadge.className = "badge connected";
     pairForm.classList.add("hidden");
     connectedPanel.classList.remove("hidden");
     connectedInfo.textContent = `Connected to ${status.serverUrl} as ${status.deviceName}`;
   } else {
+    connDot?.classList.remove("connected");
     connBadge.textContent = "Disconnected";
     connBadge.className = "badge disconnected";
     pairForm.classList.remove("hidden");
@@ -108,21 +111,23 @@ function renderStatus(status) {
   }
 
   logsList.innerHTML = "";
-  for (const log of status.logs || []) {
-    const row = document.createElement("div");
-    row.className = "log-item";
-    row.innerHTML = `<span class="log-kind">[${log.kind}]</span>${escapeHtml(
-      log.message
-    )}`;
-    logsList.appendChild(row);
+  if (!status.logs || status.logs.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "muted small";
+    empty.textContent = "No activity recorded yet.";
+    logsList.appendChild(empty);
+  } else {
+    for (const log of status.logs) {
+      const row = document.createElement("div");
+      row.className = "log-item";
+      const kindSpan = document.createElement("span");
+      kindSpan.className = "log-kind";
+      kindSpan.textContent = `[${log.kind}]`;
+      row.appendChild(kindSpan);
+      row.appendChild(document.createTextNode(String(log.message ?? "")));
+      logsList.appendChild(row);
+    }
   }
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }
 
 function downsampleBuffer(buffer, inputRate, outputRate) {

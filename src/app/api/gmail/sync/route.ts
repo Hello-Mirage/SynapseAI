@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchRecentGmailMessages } from "@/lib/gmail";
+import { fetchGmailMessagesPage } from "@/lib/gmail";
 import { distillEmailToMemRooms } from "@/lib/memrooms";
 import { getMemRoomsDb } from "@/lib/store";
 import { MemRoom, MemShard } from "@/types/synapse";
@@ -9,11 +9,15 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as {
       maxResults?: number;
       query?: string;
+      allowMore?: boolean;
+      pageToken?: string;
     };
 
-    const emails = await fetchRecentGmailMessages({
+    const { emails, nextPageToken } = await fetchGmailMessagesPage({
       maxResults: body.maxResults,
       query: body.query,
+      allowMore: body.allowMore,
+      pageToken: body.pageToken,
     });
 
     const existingDb = await getMemRoomsDb();
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
       fetched: emails.length,
       ingested,
       skipped,
+      nextPageToken,
       createdShards: allCreatedShards,
       touchedRooms: Array.from(touchedRoomsMap.values()),
     });

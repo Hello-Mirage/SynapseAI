@@ -125,3 +125,45 @@ fn chrono_like_timestamp() -> String {
         .unwrap_or(0);
     format!("{}", secs)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config_enables_all_skills_and_starts_disconnected() {
+        let tmp = std::env::temp_dir().join("synapse_inter_test_default.json");
+        let _ = fs::remove_file(&tmp);
+        let runtime = InterRuntime::load(tmp);
+        assert!(!runtime.connected);
+        assert!(!runtime.public_status().connected);
+        assert_eq!(runtime.config.enabled_skills.len(), 9);
+    }
+
+    #[test]
+    fn push_log_caps_at_sixty_entries_newest_first() {
+        let tmp = std::env::temp_dir().join("synapse_inter_test_logs.json");
+        let mut runtime = InterRuntime::load(tmp);
+        for i in 0..75 {
+            runtime.push_log("info", format!("entry {}", i));
+        }
+        assert_eq!(runtime.logs.len(), 60);
+        assert_eq!(runtime.logs.front().unwrap().message, "entry 74");
+    }
+
+    #[test]
+    fn save_and_load_preserves_device_pairing() {
+        let tmp = std::env::temp_dir().join("synapse_inter_test_roundtrip.json");
+        let _ = fs::remove_file(&tmp);
+        let mut runtime = InterRuntime::load(tmp.clone());
+        runtime.config.device_name = "Hackathon-PC".to_string();
+        runtime.config.device_token = Some("tok-abc".to_string());
+        runtime.save();
+
+        let reloaded = InterRuntime::load(tmp.clone());
+        let _ = fs::remove_file(&tmp);
+        assert!(reloaded.connected);
+        assert_eq!(reloaded.config.device_name, "Hackathon-PC");
+        assert!(reloaded.public_status().connected);
+    }
+}

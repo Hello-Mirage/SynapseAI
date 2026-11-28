@@ -254,9 +254,13 @@ fn run_shell_command(args: &Value) -> SkillExecutionResult {
     let Some(cmd) = args.get("command").and_then(|v| v.as_str()) else {
         return SkillExecutionResult::err("Missing 'command' argument.");
     };
+    let clean = cmd.trim();
+    if clean.is_empty() {
+        return SkillExecutionResult::err("Command cannot be empty.");
+    }
 
     match hidden_command("powershell")
-        .args(["-NoProfile", "-Command", cmd])
+        .args(["-NoProfile", "-Command", clean])
         .output()
     {
         Ok(out) => {
@@ -277,5 +281,43 @@ fn run_shell_command(args: &Value) -> SkillExecutionResult {
             }
         }
         Err(e) => SkillExecutionResult::err(format!("Failed to run PowerShell: {}", e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn unknown_skill_returns_error() {
+        let res = execute_skill("nonexistent_skill", &json!({}));
+        assert_eq!(res.status, "failed");
+        assert!(res.error.unwrap_or_default().contains("Unknown skill"));
+    }
+
+    #[test]
+    fn open_url_rejects_non_http_schemes() {
+        let res = execute_skill("open_url", &json!({ "url": "javascript:alert(1)" }));
+        assert_eq!(res.status, "failed");
+        assert!(res
+            .error
+            .unwrap_or_default()
+            .contains("Only http:// or https://"));
+
+        let file_res = execute_skill("open_url", &json!({ "url": "file:///C:/Windows/System32" }));
+        assert_eq!(file_res.status, "failed");
+    }
+
+    #[test]
+    fn missing_arguments_fail_cleanly() {
+        let app_res = execute_skill("open_app", &json!({ "target": "   " }));
+        assert_eq!(app_res.status, "failed");
+
+        let clip_res = execute_skill("clipboard_write", &json!({}));
+        assert_eq!(clip_res.status, "failed");
+
+        let shell_res = execute_skill("run_shell", &json!({ "command": "" }));
+        assert_eq!(shell_res.status, "failed");
     }
 }

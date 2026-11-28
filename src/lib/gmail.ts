@@ -13,60 +13,12 @@ export interface FetchedEmail {
   body: string;
 }
 
-interface GmailPart {
-  mimeType?: string;
-  body?: { data?: string };
-  parts?: GmailPart[];
-}
-
 interface GmailMessagePayload {
   id: string;
   internalDate?: string;
-  snippet?: string;
-  payload?: GmailPart & {
+  payload?: {
     headers?: { name?: string; value?: string }[];
   };
-}
-
-function decodeBase64Url(data: string): string {
-  const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
-  return Buffer.from(normalized, "base64").toString("utf8");
-}
-
-function stripHtml(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function extractBodyFromPart(part?: GmailPart): { plain: string; html: string } {
-  if (!part) return { plain: "", html: "" };
-
-  let plain = "";
-  let html = "";
-
-  if (part.mimeType === "text/plain" && part.body?.data) {
-    plain += decodeBase64Url(part.body.data) + "\n";
-  } else if (part.mimeType === "text/html" && part.body?.data) {
-    html += decodeBase64Url(part.body.data) + "\n";
-  }
-
-  if (Array.isArray(part.parts)) {
-    for (const child of part.parts) {
-      const res = extractBodyFromPart(child);
-      if (res.plain) plain += res.plain;
-      if (res.html) html += res.html;
-    }
-  }
-
-  return { plain, html };
 }
 
 export type GoogleScopeMode = "gmail" | "calendar" | "all";
@@ -78,6 +30,7 @@ export const GOOGLE_CALENDAR_SCOPES = [
 
 export const GOOGLE_GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.send",
 ];
 
 export async function buildGmailAuthUrl(
@@ -240,18 +193,29 @@ export async function getValidGoogleAccessToken(): Promise<GmailTokens> {
   return updated;
 }
 
-export async function fetchRecentGmailMessages(options?: {
+export interface GmailFetchPageResult {
+  emails: FetchedEmail[];
+  nextPageToken?: string;
+}
+
+export async function fetchGmailMessagesPage(options?: {
   maxResults?: number;
   query?: string;
-}): Promise<FetchedEmail[]> {
+  allowMore?: boolean;
+  pageToken?: string;
+}): Promise<GmailFetchPageResult> {
   const tokens = await getValidGoogleAccessToken();
-  const maxResults = Math.min(Math.max(options?.maxResults ?? 10, 1), 25);
+  const cap = options?.allowMore ? 200 : 50;
+  const maxResults = Math.min(Math.max(options?.maxResults ?? 50, 1), cap);
 
   const listParams = new URLSearchParams({
     maxResults: String(maxResults),
   });
   if (options?.query?.trim()) {
     listParams.set("q", options.query.trim());
+  }
+  if (options?.pageToken?.trim()) {
+    listParams.set("pageToken", options.pageToken.trim());
   }
 
   const listRes = await fetch(
@@ -268,52 +232,58 @@ export async function fetchRecentGmailMessages(options?: {
 
   const listData = (await listRes.json()) as {
     messages?: { id: string }[];
+    nextPageToken?: string;
   };
 
-  const ids = (listData.messages ?? []).map((m) => m.id);
+  // Only read titles/headers (never full message bodies), capped at 50 by default or 200 when allowMore=true
+  const ids = (listData.messages ?? []).slice(0, cap).map((m) => m.id);
   const emails: FetchedEmail[] = [];
 
-  for (const id of ids) {
-    const msgRes = await fetch(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
-        id
-      )}?format=full`,
-      {
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      }
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10);
+    const results = await Promise.all(
+      batch.map(async (id): Promise<FetchedEmail | null> => {
+        const msgRes = await fetch(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
+            id
+          )}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
+          {
+            headers: { Authorization: `Bearer ${tokens.accessToken}` },
+          }
+        );
+        if (!msgRes.ok) return null;
+
+        const msg = (await msgRes.json()) as GmailMessagePayload;
+        const headers = msg.payload?.headers ?? [];
+        const getHeader = (name: string) =>
+          headers.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ??
+          "";
+
+        const from = getHeader("From") || "Unknown Sender";
+        const subject = getHeader("Subject") || "(No Subject)";
+        const rawDate = getHeader("Date");
+        const receivedAt = rawDate
+          ? new Date(rawDate).toISOString()
+          : msg.internalDate
+          ? new Date(Number(msg.internalDate)).toISOString()
+          : new Date().toISOString();
+
+        return {
+          id: msg.id,
+          from,
+          subject,
+          receivedAt: Number.isNaN(Date.parse(receivedAt))
+            ? new Date().toISOString()
+            : receivedAt,
+          // Title-only ingestion: never read or forward full email body content
+          body: subject,
+        };
+      })
     );
-    if (!msgRes.ok) continue;
 
-    const msg = (await msgRes.json()) as GmailMessagePayload;
-    const headers = msg.payload?.headers ?? [];
-    const getHeader = (name: string) =>
-      headers.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ?? "";
-
-    const from = getHeader("From") || "Unknown Sender";
-    const subject = getHeader("Subject") || "(No Subject)";
-    const rawDate = getHeader("Date");
-    const receivedAt = rawDate
-      ? new Date(rawDate).toISOString()
-      : msg.internalDate
-      ? new Date(Number(msg.internalDate)).toISOString()
-      : new Date().toISOString();
-
-    const extracted = extractBodyFromPart(msg.payload);
-    const body =
-      extracted.plain.trim() ||
-      (extracted.html ? stripHtml(extracted.html) : "") ||
-      msg.snippet ||
-      subject;
-
-    emails.push({
-      id: msg.id,
-      from,
-      subject,
-      receivedAt: Number.isNaN(Date.parse(receivedAt))
-        ? new Date().toISOString()
-        : receivedAt,
-      body,
-    });
+    for (const item of results) {
+      if (item) emails.push(item);
+    }
   }
 
   await saveGmailTokens({
@@ -321,5 +291,71 @@ export async function fetchRecentGmailMessages(options?: {
     lastSyncAt: new Date().toISOString(),
   });
 
-  return emails;
+  return {
+    emails,
+    nextPageToken: listData.nextPageToken,
+  };
+}
+
+export async function fetchRecentGmailMessages(options?: {
+  maxResults?: number;
+  query?: string;
+  allowMore?: boolean;
+}): Promise<FetchedEmail[]> {
+  const page = await fetchGmailMessagesPage(options);
+  return page.emails;
+}
+
+function encodeBase64Url(input: string): string {
+  return Buffer.from(input, "utf8")
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+export async function sendGmailReply(input: {
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<{ id: string }> {
+  const tokens = await getValidGoogleAccessToken();
+  const hasSendScope =
+    !tokens.scopes ||
+    tokens.scopes.length === 0 ||
+    tokens.scopes.some((s) => s.toLowerCase().includes("gmail.send"));
+
+  if (!hasSendScope) {
+    throw new Error(
+      "Gmail send permission not granted. Reconnect Google to grant gmail.send."
+    );
+  }
+
+  const rawLines = [
+    `To: ${input.to}`,
+    `Subject: ${input.subject}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    input.body,
+  ];
+  const raw = encodeBase64Url(rawLines.join("\r\n"));
+
+  const res = await fetch(
+    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${tokens.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ raw }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gmail send failed: ${errText}`);
+  }
+
+  return (await res.json()) as { id: string };
 }

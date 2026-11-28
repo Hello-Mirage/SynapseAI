@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const error = req.nextUrl.searchParams.get("error");
   const savedState = req.cookies.get("synapse_gmail_state")?.value;
 
-  const redirectBase = new URL("/", req.nextUrl.origin);
+  const redirectBase = new URL("/workspace", req.nextUrl.origin);
   redirectBase.searchParams.set("view", "connectors");
 
   if (error) {

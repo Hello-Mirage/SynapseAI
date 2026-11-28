@@ -41,10 +41,13 @@ interface ConnectorsPanelProps {
   onSyncGmail: (options: {
     maxResults: number;
     query: string;
+    allowMore?: boolean;
+    pageToken?: string;
   }) => Promise<{
     fetched: number;
     ingested: number;
     skipped: number;
+    nextPageToken?: string;
     createdShards: MemShard[];
     touchedRooms: MemRoom[];
   }>;
@@ -140,7 +143,8 @@ export function ConnectorsPanel({
 }: ConnectorsPanelProps) {
   // Google Sign-In & Gmail state
   const [query, setQuery] = useState("newer_than:14d");
-  const [maxResults, setMaxResults] = useState(10);
+  const [maxResults, setMaxResults] = useState(50);
+  const [getMoreEmails, setGetMoreEmails] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [showSetupPrompt, setShowSetupPrompt] = useState(false);
@@ -152,6 +156,7 @@ export function ConnectorsPanel({
     fetched: number;
     ingested: number;
     skipped: number;
+    nextPageToken?: string;
   } | null>(null);
 
   // Google Calendar state
@@ -189,6 +194,113 @@ export function ConnectorsPanel({
   const [toolArgsJson, setToolArgsJson] = useState("{}");
   const [toolIngest, setToolIngest] = useState(true);
   const [toolResult, setToolResult] = useState<string | null>(null);
+
+  // Messaging Webhook Bridge state (WhatsApp & Telegram -> /api/autopilot/webhook)
+  const [activeBridge, setActiveBridge] = useState<"whatsapp" | "telegram" | null>(
+    null
+  );
+  const [webhookSecret, setWebhookSecret] = useState<string | null>(null);
+  const [bridgeLoading, setBridgeLoading] = useState(false);
+  const [bridgeTestMsg, setBridgeTestMsg] = useState("");
+  const [bridgeTesting, setBridgeTesting] = useState(false);
+  const [bridgeResult, setBridgeResult] = useState<string | null>(null);
+  const [bridgeCopied, setBridgeCopied] = useState(false);
+
+  const toggleBridge = async (bridge: "whatsapp" | "telegram") => {
+    if (activeBridge === bridge) {
+      setActiveBridge(null);
+      return;
+    }
+    setActiveBridge(bridge);
+    setBridgeResult(null);
+    setBridgeCopied(false);
+    if (!webhookSecret) {
+      setBridgeLoading(true);
+      try {
+        const res = await fetch("/api/autopilot");
+        if (res.ok) {
+          const data = (await res.json()) as {
+            state?: { webhookSecret?: string };
+          };
+          if (data.state?.webhookSecret) {
+            setWebhookSecret(data.state.webhookSecret);
+          }
+        }
+      } catch {
+        setBridgeResult("Could not load Autopilot webhook secret.");
+      } finally {
+        setBridgeLoading(false);
+      }
+    }
+  };
+
+  const getBridgeCurl = (bridge: "whatsapp" | "telegram") => {
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "http://localhost:3000";
+    const sender =
+      bridge === "whatsapp" ? "whatsapp:+15550101234" : "telegram:@synapse_user";
+    const title =
+      bridge === "whatsapp" ? "WhatsApp Bridge Message" : "Telegram Saved Message";
+    return `curl -X POST ${origin}/api/autopilot/webhook \\\n  -H "Authorization: Bearer ${webhookSecret ?? "<WEBHOOK_SECRET>"}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"from":"${sender}","subject":"${title}","body":"Meet Alex tomorrow at 4pm to review Q3 roadmap"}'`;
+  };
+
+  const handleCopyBridgeCurl = async (bridge: "whatsapp" | "telegram") => {
+    await navigator.clipboard.writeText(getBridgeCurl(bridge));
+    setBridgeCopied(true);
+    setTimeout(() => setBridgeCopied(false), 1800);
+  };
+
+  const handleSendBridgeTest = async (bridge: "whatsapp" | "telegram") => {
+    if (!webhookSecret || !bridgeTestMsg.trim()) return;
+    setBridgeTesting(true);
+    setBridgeResult(null);
+    try {
+      const res = await fetch("/api/autopilot/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${webhookSecret}`,
+        },
+        body: JSON.stringify({
+          from:
+            bridge === "whatsapp"
+              ? "whatsapp:+15550101234"
+              : "telegram:@synapse_user",
+          subject:
+            bridge === "whatsapp"
+              ? "WhatsApp Bridge Message"
+              : "Telegram Saved Message",
+          body: bridgeTestMsg.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        log?: {
+          summary?: string;
+          distilledShardsCount?: number;
+          calendarActions?: unknown[];
+        };
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Webhook test failed.");
+      }
+      const ev = data.log;
+      setBridgeResult(
+        ev?.summary ??
+          `Processed (${ev?.distilledShardsCount ?? 0} memory notes, ${ev?.calendarActions?.length ?? 0} calendar events).`
+      );
+      setBridgeTestMsg("");
+      await onRefreshStatus();
+    } catch (err) {
+      setBridgeResult(
+        err instanceof Error ? err.message : "Failed to send webhook."
+      );
+    } finally {
+      setBridgeTesting(false);
+    }
+  };
 
   const launchGoogleTokenSignIn = async (
     clientId: string,
@@ -324,11 +436,16 @@ export function ConnectorsPanel({
     }
   };
 
-  const handleSync = async () => {
+  const handleSync = async (pageToken?: string) => {
     setSyncing(true);
     setSyncError(null);
     try {
-      const res = await onSyncGmail({ maxResults, query });
+      const res = await onSyncGmail({
+        maxResults,
+        query,
+        allowMore: getMoreEmails,
+        pageToken,
+      });
       setSyncResult(res);
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : "Gmail sync failed.");
@@ -530,8 +647,8 @@ export function ConnectorsPanel({
                   )}
                 </div>
                 <p className="text-sm text-[#6B655A]">
-                  Read your emails so Synapse can remember dates, people, and
-                  plans for you.
+                  Read only the top 50 email titles (subjects) so Synapse can
+                  remember dates, people, and plans without reading full bodies.
                 </p>
               </div>
 
@@ -575,11 +692,14 @@ export function ConnectorsPanel({
                   <input
                     type="number"
                     min={1}
-                    max={25}
+                    max={getMoreEmails ? 200 : 50}
                     value={maxResults}
-                    onChange={(e) =>
-                      setMaxResults(Number(e.target.value) || 10)
-                    }
+                    onChange={(e) => {
+                      const limit = getMoreEmails ? 200 : 50;
+                      setMaxResults(
+                        Math.min(limit, Math.max(1, Number(e.target.value) || limit))
+                      );
+                    }}
                     className="w-16 rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1.5 text-xs text-[#1C1A17] outline-none focus:border-[#1C1A17]"
                   />
                   <button
@@ -593,14 +713,46 @@ export function ConnectorsPanel({
                   </button>
                 </div>
 
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#6B655A]">
+                  <input
+                    type="checkbox"
+                    checked={getMoreEmails}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setGetMoreEmails(checked);
+                      if (!checked && maxResults > 50) {
+                        setMaxResults(50);
+                      } else if (checked && maxResults <= 50) {
+                        setMaxResults(100);
+                      }
+                    }}
+                    className="accent-[#1C1A17]"
+                  />
+                  <span>
+                    Get more emails (sync up to 200 titles or load older pages)
+                  </span>
+                </label>
+
                 {syncError && (
                   <p className="text-xs text-[#6B655A]">{syncError}</p>
                 )}
                 {syncResult && (
-                  <p className="text-xs text-[#6B655A]">
-                    Checked {syncResult.fetched} emails, saved{" "}
-                    {syncResult.ingested} new, skipped {syncResult.skipped}.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B655A]">
+                    <span>
+                      Checked {syncResult.fetched} email titles, saved{" "}
+                      {syncResult.ingested} new, skipped {syncResult.skipped}.
+                    </span>
+                    {getMoreEmails && syncResult.nextPageToken && (
+                      <button
+                        type="button"
+                        disabled={syncing}
+                        onClick={() => void handleSync(syncResult.nextPageToken)}
+                        className="font-medium text-[#1C1A17] underline decoration-[#DCD5C7] underline-offset-4 hover:decoration-[#1C1A17] disabled:opacity-50"
+                      >
+                        Load next batch
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -654,46 +806,99 @@ export function ConnectorsPanel({
             )}
           </section>
 
-          {/* WhatsApp Row */}
-          <section className="py-7">
-            <div className="flex items-start justify-between gap-6">
-              <div className="space-y-1">
-                <h2
-                  style={SERIF_FONT}
-                  className="text-xl font-normal text-[#1C1A17]"
-                >
-                  WhatsApp
-                </h2>
-                <p className="text-sm text-[#6B655A]">
-                  Soon, save important chats and reminders straight from
-                  WhatsApp.
-                </p>
-              </div>
-              <span className="shrink-0 pt-1 text-xs text-[#6B655A]">
-                Coming soon
-              </span>
-            </div>
-          </section>
+          {(["whatsapp", "telegram"] as const).map((bridge) => {
+            const isOpen = activeBridge === bridge;
+            const label = bridge === "whatsapp" ? "WhatsApp" : "Telegram";
+            const desc =
+              bridge === "whatsapp"
+                ? "Forward chats and reminders from a WhatsApp bridge directly into Autopilot and MemRooms."
+                : "Route saved messages and Telegram bot updates straight into Autopilot and MemRooms.";
+            const testPlaceholder =
+              bridge === "whatsapp"
+                ? "Type a sample WhatsApp message to send via webhook..."
+                : "Type a sample Telegram message to send via webhook...";
 
-          {/* Telegram Row */}
-          <section className="py-7">
-            <div className="flex items-start justify-between gap-6">
-              <div className="space-y-1">
-                <h2
-                  style={SERIF_FONT}
-                  className="text-xl font-normal text-[#1C1A17]"
-                >
-                  Telegram
-                </h2>
-                <p className="text-sm text-[#6B655A]">
-                  Soon, bring your saved messages and chats over from Telegram.
-                </p>
-              </div>
-              <span className="shrink-0 pt-1 text-xs text-[#6B655A]">
-                Coming soon
-              </span>
-            </div>
-          </section>
+            return (
+              <section key={bridge} className="py-7">
+                <div className="flex items-start justify-between gap-6">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <h2
+                        style={SERIF_FONT}
+                        className="text-xl font-normal text-[#1C1A17]"
+                      >
+                        {label}
+                      </h2>
+                      <span className="text-xs text-[#6B655A]">
+                        Webhook bridge ready
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#6B655A]">{desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void toggleBridge(bridge)}
+                    className="shrink-0 rounded-[7px] border border-[#DCD5C7] bg-[#FAF7F1] px-3.5 py-1.5 text-xs font-medium text-[#1C1A17] transition-colors hover:border-[#1C1A17]"
+                  >
+                    {isOpen ? "Hide" : "Connect"}
+                  </button>
+                </div>
+
+                {isOpen && (
+                  <div className="mt-5 space-y-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-[#1C1A17]">
+                        Autopilot Webhook Endpoint (POST /api/autopilot/webhook)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyBridgeCurl(bridge)}
+                        disabled={bridgeLoading || !webhookSecret}
+                        className="text-xs text-[#6B655A] underline underline-offset-4 hover:text-[#1C1A17] disabled:opacity-50"
+                      >
+                        {bridgeCopied ? "Copied curl" : "Copy curl"}
+                      </button>
+                    </div>
+
+                    {bridgeLoading ? (
+                      <div className="flex items-center gap-2 text-xs text-[#6B655A]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Loading webhook credentials...
+                      </div>
+                    ) : (
+                      <pre className="overflow-x-auto rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] p-3 font-mono text-[11px] leading-relaxed text-[#1C1A17]">
+                        {getBridgeCurl(bridge)}
+                      </pre>
+                    )}
+
+                    <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+                      <input
+                        type="text"
+                        value={bridgeTestMsg}
+                        onChange={(e) => setBridgeTestMsg(e.target.value)}
+                        placeholder={testPlaceholder}
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          bridgeTesting || !webhookSecret || !bridgeTestMsg.trim()
+                        }
+                        onClick={() => void handleSendBridgeTest(bridge)}
+                        className="shrink-0 rounded-[7px] bg-[#1C1A17] px-3.5 py-1.5 text-xs font-medium text-[#FAF7F1] transition-colors hover:bg-[#33302A] disabled:opacity-50"
+                      >
+                        {bridgeTesting ? "Sending..." : "Send to Autopilot"}
+                      </button>
+                    </div>
+
+                    {bridgeResult && (
+                      <p className="text-xs text-[#6B655A]">{bridgeResult}</p>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
 
           {/* Google Calendar Row */}
           <section className="py-7">

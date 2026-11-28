@@ -23,6 +23,14 @@ interface AutopilotPanelProps {
   onAction: (payload: Record<string, unknown>) => Promise<void>;
 }
 
+const SERIF_FONT = {
+  fontFamily: '"Fraunces", "Instrument Serif", Georgia, serif',
+};
+
+const BODY_FONT = {
+  fontFamily: '"Inter", ui-sans-serif, system-ui, -apple-system, sans-serif',
+};
+
 export function AutopilotPanel({
   state,
   onRefresh,
@@ -37,7 +45,53 @@ export function AutopilotPanel({
   const [simBody, setSimBody] = useState(
     "Hi! Let's schedule a meeting tomorrow at 3:00 PM on Google Meet to finalize the Q4 cloud budget and Stripe invoice #4821."
   );
+  const [tgToken, setTgToken] = useState("");
+  const [tgChatId, setTgChatId] = useState<string | null>(null);
+  const [tgNotice, setTgNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const displayedChatId = tgChatId ?? state.telegram?.chatId ?? "";
+
+  const runTelegramAction = async (payload: Record<string, unknown>) => {
+    setBusy(true);
+    setError(null);
+    setTgNotice(null);
+    try {
+      const res = await fetch("/api/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        processed?: number;
+        status?: { chatId?: string; botUsername?: string };
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Telegram action failed.");
+      }
+      if (data.status?.chatId) setTgChatId(data.status.chatId);
+      if (data.message) setTgNotice(data.message);
+      else if (typeof data.processed === "number") {
+        setTgNotice(`Polled Telegram: ${data.processed} update(s) processed.`);
+      } else if (data.status?.botUsername) {
+        setTgNotice(
+          `Connected @${data.status.botUsername}${
+            data.status.chatId
+              ? ` (Chat ID: ${data.status.chatId})`
+              : " — send /start to your bot then click Poll Bot Now."
+          }`
+        );
+      } else {
+        setTgNotice("Sent approval test to Telegram.");
+      }
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Telegram action failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -85,34 +139,46 @@ export function AutopilotPanel({
     });
   };
 
+  const inputClass =
+    "w-full rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-3 py-2 text-xs text-[#1C1A17] placeholder-[#6B655A]/70 outline-none transition-colors focus:border-[#1C1A17]";
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-6 py-6">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div
+      style={BODY_FONT}
+      className="flex h-full flex-col overflow-y-auto bg-[#F2EEE6] px-6 py-10 text-[#1C1A17] sm:px-10 sm:py-12"
+    >
+      <div className="mx-auto w-full max-w-3xl">
+        {/* Header */}
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DCD5C7] pb-8">
           <div>
-            <h1 className="text-xl font-semibold text-white">
-              Synapse Autopilot (Event Triggers)
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
+              Autopilot
+            </p>
+            <h1
+              style={SERIF_FONT}
+              className="mt-1.5 text-3xl font-normal tracking-tight text-[#1C1A17]"
+            >
+              Let Synapse act on its own.
             </h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              Automatically triggers on incoming emails, calendar updates, and
-              external webhooks — distilling context into MemRooms, scheduling
-              Calendar events, and running enabled MCP actions.
+            <p className="mt-2 max-w-xl text-sm text-[#6B655A]">
+              Incoming emails, calendar updates, and webhooks automatically
+              distill into Rooms, schedule meetings, and run enabled tools.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={busy}
               onClick={() => void runAction({ action: "run-now" })}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#DCD5C7] bg-[#FAF7F1] px-3.5 py-2 text-xs font-medium text-[#1C1A17] transition-colors hover:bg-[#EBE5D9]/60 disabled:opacity-50"
             >
               {busy || state.isTicking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#6B655A]" />
               ) : (
-                <Play className="h-3.5 w-3.5 text-indigo-400" />
+                <Play className="h-3.5 w-3.5 text-[#1C1A17]" />
               )}
-              Run Trigger Check Now
+              Run Check Now
             </button>
 
             <button
@@ -121,295 +187,534 @@ export function AutopilotPanel({
               onClick={() =>
                 void runAction({ action: "toggle", enabled: !state.enabled })
               }
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                state.enabled
-                  ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                  : "bg-indigo-600 text-white hover:bg-indigo-500"
-              }`}
+              className={`inline-flex items-center gap-2 rounded-[7px] px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50 ${state.enabled
+                ? "border border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1] hover:bg-[#33302A]"
+                : "border border-[#DCD5C7] bg-[#FAF7F1] text-[#1C1A17] hover:bg-[#EBE5D9]/60"
+                }`}
             >
               <Power className="h-3.5 w-3.5" />
-              {state.enabled ? "Autopilot ON" : "Enable Autopilot"}
+              {state.enabled ? "Autopilot On" : "Enable Autopilot"}
             </button>
           </div>
-        </div>
+        </header>
 
         {(error || state.lastError) && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+          <div className="mt-6 rounded-[8px] border border-[#C97B72] bg-[#FAF7F1] px-4 py-3 text-xs text-[#8A2E24]">
             {error ?? state.lastError}
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Rules & Poll Schedule */}
-          <section className="rounded-2xl border border-indigo-500/30 bg-[#111118] p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Zap className="h-4 w-4 text-amber-400" />
-              Automation Rules &amp; Polling
-            </h2>
+        {/* Section 1: Rules & Polling */}
+        <section className="border-b border-[#DCD5C7] py-8">
+          <h2
+            style={SERIF_FONT}
+            className="flex items-center gap-2 text-xl font-normal text-[#1C1A17]"
+          >
+            <Zap className="h-4 w-4 text-[#6B655A]" />
+            Rules &amp; Check Schedule
+          </h2>
+          <p className="mt-1 text-sm text-[#6B655A]">
+            Choose how often Synapse checks for new mail and what it should do
+            automatically.
+          </p>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Background Poll Interval
-                </label>
-                <select
-                  value={state.pollIntervalSec}
-                  onChange={(e) =>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium text-[#6B655A]">
+                Check Interval
+              </label>
+              <select
+                value={state.pollIntervalSec}
+                onChange={(e) =>
+                  void runAction({
+                    action: "update",
+                    pollIntervalSec: Number(e.target.value),
+                  })
+                }
+                className={inputClass}
+              >
+                <option value={30}>Every 30 seconds</option>
+                <option value={60}>Every 1 minute</option>
+                <option value={120}>Every 2 minutes</option>
+                <option value={300}>Every 5 minutes</option>
+                <option value={900}>Every 15 minutes</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium text-[#6B655A]">
+                Gmail Watch Filter
+              </label>
+              <input
+                type="text"
+                defaultValue={state.gmailQuery}
+                onBlur={(e) => {
+                  if (e.target.value !== state.gmailQuery) {
                     void runAction({
                       action: "update",
-                      pollIntervalSec: Number(e.target.value),
-                    })
+                      gmailQuery: e.target.value,
+                    });
                   }
-                  className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-                >
-                  <option value={30}>Every 30 seconds</option>
-                  <option value={60}>Every 1 minute</option>
-                  <option value={120}>Every 2 minutes</option>
-                  <option value={300}>Every 5 minutes</option>
-                  <option value={900}>Every 15 minutes</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Gmail Watch Query
-                </label>
-                <input
-                  type="text"
-                  defaultValue={state.gmailQuery}
-                  onBlur={(e) => {
-                    if (e.target.value !== state.gmailQuery) {
-                      void runAction({
-                        action: "update",
-                        gmailQuery: e.target.value,
-                      });
-                    }
-                  }}
-                  className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 font-mono text-xs text-white outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#09090d] p-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={state.rules.autoDistillToMemRooms}
-                  onChange={() => toggleRule("autoDistillToMemRooms")}
-                  className="mt-0.5 accent-indigo-500"
-                />
-                <div>
-                  <div className="font-medium text-white">
-                    Auto-Distill Everything into MemRooms
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    Dissects every incoming email, calendar event, or webhook
-                    into subjects, objects, nouns, time anchors, and ties.
-                  </div>
-                </div>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#09090d] p-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={state.rules.autoScheduleCalendar}
-                  onChange={() => toggleRule("autoScheduleCalendar")}
-                  className="mt-0.5 accent-indigo-500"
-                />
-                <div>
-                  <div className="font-medium text-white">
-                    Auto-Add Meetings &amp; Deadlines to Google Calendar
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    Extracts dates/times from incoming emails or messages and
-                    creates events on your connected Google Calendar.
-                  </div>
-                </div>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#09090d] p-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={state.rules.autoRunMcpTasks}
-                  onChange={() => toggleRule("autoRunMcpTasks")}
-                  className="mt-0.5 accent-indigo-500"
-                />
-                <div>
-                  <div className="font-medium text-white">
-                    Auto-Run Connected MCP Tools
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    Lets Synapse automatically invoke enabled MCP tools (e.g.
-                    Todoist, Notion, Linear, Slack) on actionable events.
-                  </div>
-                </div>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#09090d] p-3 text-xs">
-                <input
-                  type="checkbox"
-                  checked={state.rules.autoNotifyInterPc}
-                  onChange={() => toggleRule("autoNotifyInterPc")}
-                  className="mt-0.5 accent-indigo-500"
-                />
-                <div>
-                  <div className="font-medium text-white">
-                    Copy Trigger Summary to Connected PC Clipboard
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    Sends a brief note to Synapse Inter when your PC is paired.
-                  </div>
-                </div>
-              </label>
-            </div>
-          </section>
-
-          {/* Webhook + Trigger Simulator */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[#111117] p-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Webhook className="h-4 w-4 text-sky-400" />
-                  Incoming Event Webhook
-                </h2>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void runAction({ action: "regenerate-secret" })
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Rotate Secret
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-zinc-400">
-                Point WhatsApp (Mautrix), Telegram bots, Discord, or n8n/Zapier
-                at{" "}
-                <code className="text-sky-300">
-                  POST /api/autopilot/webhook
-                </code>{" "}
-                to trigger Synapse instantaneously.
-              </p>
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 font-mono text-[11px] text-zinc-300">
-                <span className="truncate">{state.webhookSecret}</span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyWebhook()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-2 py-1 text-[10px] text-white hover:bg-white/20"
-                >
-                  {copiedSecret ? (
-                    <>
-                      <Check className="h-3 w-3 text-emerald-400" />
-                      Copied curl
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3 w-3" />
-                      Copy curl
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleSimulate}
-              className="space-y-2.5 border-t border-white/10 pt-4"
-            >
-              <div className="text-xs font-semibold text-white">
-                Test Trigger Pipeline (Simulate Incoming Email / Message)
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  type="text"
-                  value={simFrom}
-                  onChange={(e) => setSimFrom(e.target.value)}
-                  placeholder="From"
-                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
-                />
-                <input
-                  type="text"
-                  value={simSubject}
-                  onChange={(e) => setSimSubject(e.target.value)}
-                  placeholder="Subject"
-                  className="rounded-lg border border-white/10 bg-[#09090d] px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
-                />
-              </div>
-              <textarea
-                rows={3}
-                value={simBody}
-                onChange={(e) => setSimBody(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#09090d] px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-                required
+                }}
+                className={`${inputClass} font-mono`}
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Fire Automated Trigger
-              </button>
-            </form>
-          </section>
-        </div>
+            </div>
+          </div>
 
-        {/* Autopilot Execution Log */}
-        <section className="rounded-2xl border border-white/10 bg-[#111117] p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Activity className="h-4 w-4 text-emerald-400" />
-              Autopilot Trigger Feed
-              {state.lastRunAt && (
-                <span className="text-xs font-normal text-zinc-500">
-                  · Last tick {new Date(state.lastRunAt).toLocaleTimeString()}
-                </span>
-              )}
-            </h2>
+          <div className="mt-5 divide-y divide-[#DCD5C7] overflow-hidden rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1]">
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoDistillToMemRooms}
+                onChange={() => toggleRule("autoDistillToMemRooms")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Save incoming emails &amp; events into Rooms
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Distills each message into short subjects, objects, nouns, and
+                  dates without keeping raw clutter.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoScheduleCalendar}
+                onChange={() => toggleRule("autoScheduleCalendar")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Add meetings &amp; deadlines to Google Calendar
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Extracts dates and times from incoming messages and creates
+                  events on your connected calendar.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoRunMcpTasks}
+                onChange={() => toggleRule("autoRunMcpTasks")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Run connected MCP tools automatically
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Lets Synapse trigger enabled tools (Todoist, Notion, Linear,
+                  Slack) when clear action items arrive.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoNotifyInterPc}
+                onChange={() => toggleRule("autoNotifyInterPc")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Copy trigger summary to connected PC clipboard
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Sends a short summary note to Synapse Inter while your PC is
+                  paired.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoHandleBills}
+                onChange={() => toggleRule("autoHandleBills")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Extract bills &amp; invoices for approval
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Detects vendor, amount, and due date from incoming bills and
+                  requests approval on Telegram before marking paid.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#EBE5D9]/40">
+              <input
+                type="checkbox"
+                checked={state.rules.autoDraftFollowups}
+                onChange={() => toggleRule("autoDraftFollowups")}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#1C1A17]"
+              />
+              <div>
+                <div className="text-xs font-medium text-[#1C1A17]">
+                  Draft follow-ups to normal emails (Telegram approval)
+                </div>
+                <div className="mt-0.5 text-xs text-[#6B655A]">
+                  Writes a reply draft for incoming human emails and asks your
+                  Telegram bot before sending via Gmail.
+                </div>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        {/* Section 1B: Telegram Approval Bot & Pending Approvals */}
+        <section className="border-b border-[#DCD5C7] py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                style={SERIF_FONT}
+                className="text-xl font-normal text-[#1C1A17]"
+              >
+                Telegram Approval Bot
+              </h2>
+              <p className="mt-1 text-sm text-[#6B655A]">
+                {state.telegram?.configured
+                  ? `Connected${state.telegram.botUsername ? ` as @${state.telegram.botUsername}` : ""} (Chat ID: ${state.telegram.chatId}).`
+                  : "Connect a @BotFather token so bills and email follow-ups ask for your approval on Telegram."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runTelegramAction({ action: "poll" })}
+                className="rounded-[7px] border border-[#DCD5C7] bg-[#FAF7F1] px-3 py-1.5 text-xs font-medium text-[#1C1A17] hover:bg-[#EBE5D9]/60 disabled:opacity-50"
+              >
+                Poll Bot Now
+              </button>
+              <button
+                type="button"
+                disabled={busy || !state.telegram?.configured}
+                onClick={() => void runTelegramAction({ action: "test" })}
+                className="rounded-[7px] bg-[#1C1A17] px-3 py-1.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
+              >
+                Send Test Approval
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4 sm:grid-cols-[1fr_170px_auto]">
+            <input
+              type="password"
+              value={tgToken}
+              onChange={(e) => setTgToken(e.target.value)}
+              placeholder={
+                state.telegram?.configured
+                  ? "Bot token saved (paste to replace)"
+                  : "Paste Telegram Bot Token from @BotFather"
+              }
+              className="w-full rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs text-[#1C1A17] outline-none focus:border-[#1C1A17]"
+            />
+            <input
+              type="text"
+              value={displayedChatId}
+              onChange={(e) => setTgChatId(e.target.value)}
+              placeholder="Chat ID (auto-detected)"
+              className="w-full rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs text-[#1C1A17] outline-none focus:border-[#1C1A17]"
+            />
             <button
               type="button"
-              onClick={() => void runAction({ action: "clear-logs" })}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-white/5 hover:text-rose-300"
+              disabled={busy}
+              onClick={() =>
+                void runTelegramAction({
+                  action: "configure",
+                  botToken: tgToken,
+                  chatId: displayedChatId,
+                })
+              }
+              className="rounded-[7px] bg-[#1C1A17] px-3.5 py-2 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
             >
-              <Trash2 className="h-3 w-3" />
-              Clear Feed
+              Save &amp; Detect
             </button>
           </div>
 
-          <div className="mt-4 space-y-3">
+          {tgNotice && (
+            <p className="mt-2.5 text-xs text-[#6B655A]">{tgNotice}</p>
+          )}
+
+          {((state.bills?.length ?? 0) > 0 ||
+            (state.followups?.length ?? 0) > 0) && (
+            <div className="mt-5 space-y-2.5">
+              <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
+                Bills &amp; Follow-up Approvals
+              </div>
+
+              {(state.bills ?? []).slice(0, 8).map((bill) => (
+                <div
+                  key={bill.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium text-[#1C1A17]">
+                      Bill: {bill.vendor}
+                      {bill.amount ? ` · ${bill.amount}` : ""}
+                      {bill.dueDate ? ` · Due ${bill.dueDate}` : ""}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-[#6B655A]">
+                      {bill.subject} · Status: {bill.status}
+                    </div>
+                  </div>
+                  {bill.status === "pending_approval" && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runTelegramAction({
+                            action: "resolve",
+                            decision: "approve",
+                            kind: "bill",
+                            id: bill.id,
+                          })
+                        }
+                        className="rounded-[6px] bg-[#1C1A17] px-2.5 py-1 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
+                      >
+                        Approve &amp; Pay
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runTelegramAction({
+                            action: "resolve",
+                            decision: "reject",
+                            kind: "bill",
+                            id: bill.id,
+                          })
+                        }
+                        className="rounded-[6px] border border-[#DCD5C7] px-2.5 py-1 text-xs text-[#6B655A] hover:text-[#1C1A17]"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {(state.followups ?? []).slice(0, 8).map((fup) => (
+                <div
+                  key={fup.id}
+                  className="space-y-2 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-[#1C1A17]">
+                        Follow-up to {fup.to}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-[#6B655A]">
+                        {fup.subject} · Status: {fup.status}
+                        {fup.note ? ` (${fup.note})` : ""}
+                      </div>
+                    </div>
+                    {fup.status === "pending_approval" && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runTelegramAction({
+                              action: "resolve",
+                              decision: "approve",
+                              kind: "followup",
+                              id: fup.id,
+                            })
+                          }
+                          className="rounded-[6px] bg-[#1C1A17] px-2.5 py-1 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
+                        >
+                          Approve &amp; Send
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runTelegramAction({
+                              action: "resolve",
+                              decision: "reject",
+                              kind: "followup",
+                              id: fup.id,
+                            })
+                          }
+                          className="rounded-[6px] border border-[#DCD5C7] px-2.5 py-1 text-xs text-[#6B655A] hover:text-[#1C1A17]"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <p className="whitespace-pre-wrap rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs text-[#1C1A17]">
+                    {fup.draftBody}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Section 2: Incoming Webhook & Simulator */}
+        <section className="border-b border-[#DCD5C7] py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                style={SERIF_FONT}
+                className="flex items-center gap-2 text-xl font-normal text-[#1C1A17]"
+              >
+                <Webhook className="h-4 w-4 text-[#6B655A]" />
+                Webhook &amp; Trigger Test
+              </h2>
+              <p className="mt-1 text-sm text-[#6B655A]">
+                Send events from WhatsApp (Mautrix), Telegram, Discord, or n8n
+                to <code className="text-[#1C1A17]">POST /api/autopilot/webhook</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void runAction({ action: "regenerate-secret" })}
+              className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#DCD5C7] bg-[#FAF7F1] px-3 py-1.5 text-xs font-medium text-[#1C1A17] hover:bg-[#EBE5D9]/60"
+            >
+              <RefreshCw className="h-3 w-3" />
+              New Secret
+            </button>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-3.5 py-2.5 font-mono text-xs text-[#1C1A17]">
+            <span className="truncate">{state.webhookSecret}</span>
+            <button
+              type="button"
+              onClick={() => void handleCopyWebhook()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-2.5 py-1 font-sans text-[11px] font-medium text-[#1C1A17] hover:bg-[#EBE5D9]"
+            >
+              {copiedSecret ? (
+                <>
+                  <Check className="h-3 w-3" />
+                  Copied curl
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  Copy curl
+                </>
+              )}
+            </button>
+          </div>
+
+          <form
+            onSubmit={handleSimulate}
+            className="mt-5 space-y-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4"
+          >
+            <div className="text-xs font-medium text-[#1C1A17]">
+              Test with a sample email or message
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={simFrom}
+                onChange={(e) => setSimFrom(e.target.value)}
+                placeholder="From"
+                className={inputClass}
+              />
+              <input
+                type="text"
+                value={simSubject}
+                onChange={(e) => setSimSubject(e.target.value)}
+                placeholder="Subject"
+                className={inputClass}
+              />
+            </div>
+            <textarea
+              rows={3}
+              value={simBody}
+              onChange={(e) => setSimBody(e.target.value)}
+              className={inputClass}
+              required
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-2 rounded-[7px] bg-[#1C1A17] px-4 py-2 text-xs font-medium text-[#FAF7F1] transition-colors hover:bg-[#33302A] disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Run Sample Trigger
+            </button>
+          </form>
+        </section>
+
+        {/* Section 3: Trigger Feed */}
+        <section className="py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                style={SERIF_FONT}
+                className="flex items-center gap-2 text-xl font-normal text-[#1C1A17]"
+              >
+                <Activity className="h-4 w-4 text-[#6B655A]" />
+                Recent Triggers
+              </h2>
+              {state.lastRunAt && (
+                <p className="mt-1 text-xs text-[#6B655A]">
+                  Last checked {new Date(state.lastRunAt).toLocaleTimeString()}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void runAction({ action: "clear-logs" })}
+              className="btn-quiet text-xs"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear feed
+            </button>
+          </div>
+
+          <div className="mt-5 space-y-3">
             {state.logs.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-zinc-500">
-                No automated triggers recorded yet. Enable Autopilot, send a
-                webhook, or run the test trigger simulator above.
+              <div className="rounded-[8px] border border-dashed border-[#DCD5C7] bg-[#FAF7F1]/60 p-7 text-center text-xs text-[#6B655A]">
+                No triggers recorded yet. Turn Autopilot on, send a webhook, or
+                run the sample trigger above.
               </div>
             ) : (
               state.logs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-white/10 bg-[#09090d] p-4 text-xs"
+                  className="rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono text-[10px] uppercase text-indigo-300">
+                      <span className="rounded-[5px] border border-[#DCD5C7] bg-[#F2EEE6] px-2 py-0.5 font-mono text-[10px] uppercase text-[#6B655A]">
                         {log.triggerSource}
                       </span>
-                      <span className="font-semibold text-white">
+                      <span className="font-medium text-[#1C1A17]">
                         {log.eventTitle}
                       </span>
-                      <span className="text-zinc-500">from {log.from}</span>
+                      <span className="text-[#6B655A]">from {log.from}</span>
                     </div>
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-[#6B655A]">
                       {new Date(log.createdAt).toLocaleTimeString()}
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-zinc-300">{log.summary}</p>
+                  <p className="mt-2 leading-relaxed text-[#6B655A]">
+                    {log.summary}
+                  </p>
 
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {log.distilledRooms.map((r) => (
                       <span
                         key={r}
-                        className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300"
+                        className="rounded-[5px] border border-[#DCD5C7] bg-[#F2EEE6] px-2 py-0.5 font-mono text-[10px] text-[#1C1A17]"
                       >
                         room:{r}
                       </span>
@@ -417,16 +722,16 @@ export function AutopilotPanel({
                     {log.calendarActions.map((ca, idx) => (
                       <span
                         key={idx}
-                        className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-300"
+                        className="inline-flex items-center gap-1 rounded-[5px] border border-[#DCD5C7] bg-[#EBE5D9]/60 px-2 py-0.5 text-[10px] text-[#1C1A17]"
                       >
-                        <Calendar className="h-3 w-3" />
+                        <Calendar className="h-3 w-3 text-[#6B655A]" />
                         {ca.summary} ({ca.status})
                       </span>
                     ))}
                     {log.mcpActions.map((mc, idx) => (
                       <span
                         key={idx}
-                        className="rounded bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] text-violet-300"
+                        className="rounded-[5px] border border-[#DCD5C7] bg-[#F2EEE6] px-2 py-0.5 font-mono text-[10px] text-[#1C1A17]"
                       >
                         {mc.serverName}::{mc.toolName}
                       </span>
@@ -434,7 +739,7 @@ export function AutopilotPanel({
                     {log.interActions.map((ia, idx) => (
                       <span
                         key={idx}
-                        className="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300"
+                        className="rounded-[5px] border border-[#DCD5C7] bg-[#F2EEE6] px-2 py-0.5 text-[10px] text-[#1C1A17]"
                       >
                         PC: {ia}
                       </span>
@@ -449,3 +754,4 @@ export function AutopilotPanel({
     </div>
   );
 }
+

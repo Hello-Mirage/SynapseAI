@@ -305,6 +305,52 @@ export interface AutopilotRules {
   autoScheduleCalendar: boolean;
   autoRunMcpTasks: boolean;
   autoNotifyInterPc: boolean;
+  autoHandleBills: boolean;
+  autoDraftFollowups: boolean;
+}
+
+export interface BillRecord {
+  id: string;
+  vendor: string;
+  invoiceNumber?: string;
+  amount?: string;
+  currency?: string;
+  dueDate?: string;
+  subject: string;
+  from: string;
+  paymentUrl?: string;
+  status: "pending_approval" | "paid" | "rejected";
+  telegramMessageId?: number;
+  externalId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FollowupDraft {
+  id: string;
+  to: string;
+  subject: string;
+  originalSubject: string;
+  draftBody: string;
+  status: "pending_approval" | "sent" | "approved" | "rejected";
+  telegramMessageId?: number;
+  externalId?: string;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TelegramBotConfig {
+  botToken: string;
+  chatId: string;
+  lastUpdateId?: number;
+  botUsername?: string;
+}
+
+export interface TelegramPublicState {
+  configured: boolean;
+  chatId: string;
+  botUsername?: string;
 }
 
 export interface AutopilotRunLog {
@@ -343,4 +389,7 @@ export interface AutopilotPublicState {
   lastError?: string;
   isTicking: boolean;
   logs: AutopilotRunLog[];
+  telegram: TelegramPublicState;
+  bills: BillRecord[];
+  followups: FollowupDraft[];
 }

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { transcribeAudioChunk } from "@/lib/inter";
 import { runSynapseAgent } from "@/lib/agent";
+import { decomposePromptContexts, searchMemRooms } from "@/lib/memrooms";
 import {
   getAgentThreads,
   getInterDb,
+  getMemRoomsDb,
   saveAgentThreads,
   saveInterDb,
 } from "@/lib/store";
@@ -76,6 +78,18 @@ export async function POST(req: Request) {
     }
 
     let agentReply: string | undefined;
+    let matchedRooms: string[] = [];
+
+    if (!body.isFinal && session.fullTranscript.trim()) {
+      // Pre-warm MemRooms context as soon as a voice chunk is transcribed
+      const memDb = await getMemRoomsDb();
+      const decomp = await decomposePromptContexts(
+        session.fullTranscript.trim(),
+        memDb.rooms
+      );
+      const routing = searchMemRooms(decomp.contexts, memDb.rooms, memDb.shards);
+      matchedRooms = routing.matchedRooms.map((r) => r.id);
+    }
 
     if (body.isFinal) {
       session.status = "completed";
@@ -93,6 +107,7 @@ export async function POST(req: Request) {
 
         const agentRes = await runSynapseAgent(finalText, history);
         agentReply = agentRes.reply;
+        matchedRooms = agentRes.trace.matchedRooms.map((r) => r.id);
         session.agentReply = agentReply;
 
         if (target) {
@@ -131,6 +146,7 @@ export async function POST(req: Request) {
       providerUsed,
       fullTranscript: session.fullTranscript,
       status: session.status,
+      matchedRooms,
       agentReply,
     });
   } catch (err) {

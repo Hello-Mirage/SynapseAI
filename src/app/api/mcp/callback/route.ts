@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const state = req.nextUrl.searchParams.get("state");
   const error = req.nextUrl.searchParams.get("error");
 
-  const redirectBase = new URL("/", req.nextUrl.origin);
+  const redirectBase = new URL("/workspace", req.nextUrl.origin);
   redirectBase.searchParams.set("view", "connectors");
 
   if (error) {
