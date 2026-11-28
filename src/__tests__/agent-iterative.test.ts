@@ -142,7 +142,7 @@ describe("Iterative voice/prompt agent loop with skills + MemRooms context", () 
 
     expect(res.reply).toBe("Checked PC info and opened the Synapse repo.");
     expect(res.trace.dispatchedCommands).toHaveLength(2);
-    expect(res.trace.dispatchedCommands[0].skill).toBe("system_info");
-    expect(res.trace.dispatchedCommands[1].skill).toBe("open_url");
+    expect(res.trace.dispatchedCommands?.[0].skill).toBe("system_info");
+    expect(res.trace.dispatchedCommands?.[1].skill).toBe("open_url");
   });
 });
