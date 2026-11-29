@@ -727,23 +727,22 @@ export function AutopilotPanel({
               </p>
             </div>
             <span
-              className={`rounded-[6px] border px-2.5 py-1 text-[11px] font-medium ${
-                state.killSwitch
-                  ? "border-[#C97B72] bg-[#FAF7F1] text-[#8A2E24]"
-                  : state.isTicking
+              className={`rounded-[6px] border px-2.5 py-1 text-[11px] font-medium ${state.killSwitch
+                ? "border-[#C97B72] bg-[#FAF7F1] text-[#8A2E24]"
+                : state.isTicking
                   ? "border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1]"
                   : state.enabled
-                  ? "border-[#DCD5C7] bg-[#FAF7F1] text-[#1C1A17]"
-                  : "border-[#DCD5C7] bg-[#F2EEE6] text-[#6B655A]"
-              }`}
+                    ? "border-[#DCD5C7] bg-[#FAF7F1] text-[#1C1A17]"
+                    : "border-[#DCD5C7] bg-[#F2EEE6] text-[#6B655A]"
+                }`}
             >
               {state.killSwitch
                 ? "Halted (Kill Switch)"
                 : state.isTicking
-                ? "Running Check..."
-                : state.enabled
-                ? `24/7 Active · Every ${state.pollIntervalSec}s`
-                : "24/7 Paused"}
+                  ? "Running Check..."
+                  : state.enabled
+                    ? `24/7 Active · Every ${state.pollIntervalSec}s`
+                    : "24/7 Paused"}
             </span>
           </div>
 
@@ -762,13 +761,12 @@ export function AutopilotPanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`rounded-[5px] border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
-                          act.outcome === "done" || act.outcome === "doing"
-                            ? "border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1]"
-                            : act.outcome === "blocked"
+                        className={`rounded-[5px] border px-1.5 py-0.5 font-mono text-[10px] uppercase ${act.outcome === "done" || act.outcome === "doing"
+                          ? "border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1]"
+                          : act.outcome === "blocked"
                             ? "border-[#C97B72] bg-[#F5E6E4] text-[#8A2E24]"
                             : "border-[#DCD5C7] bg-[#F2EEE6] text-[#6B655A]"
-                        }`}
+                          }`}
                       >
                         {act.outcome}
                       </span>
