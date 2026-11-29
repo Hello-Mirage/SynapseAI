@@ -9,7 +9,7 @@ import {
   saveAgentThreads,
   saveInterDb,
 } from "@/lib/store";
-import { AgentMessage } from "@/types/synapse";
+import { AgentMessage, AgentThread } from "@/types/synapse";
 
 export async function POST(req: Request) {
   try {
@@ -79,6 +79,7 @@ export async function POST(req: Request) {
 
     let agentReply: string | undefined;
     let matchedRooms: string[] = [];
+    let createdThreadId: string | undefined;
 
     if (!body.isFinal && session.fullTranscript.trim()) {
       // Pre-warm MemRooms context as soon as a voice chunk is transcribed
@@ -98,43 +99,34 @@ export async function POST(req: Request) {
       const finalText = session.fullTranscript.trim();
       if (finalText) {
         const threads = await getAgentThreads();
-        const target = threads[0];
-        const history =
-          target?.messages.map((m) => ({
-            role: m.role,
-            content: m.content,
-          })) ?? [];
-
-        const agentRes = await runSynapseAgent(finalText, history);
+        const agentRes = await runSynapseAgent(finalText, []);
         agentReply = agentRes.reply;
         matchedRooms = agentRes.trace.matchedRooms.map((r) => r.id);
         session.agentReply = agentReply;
 
-        if (target) {
-          const userMsg: AgentMessage = {
-            id: `msg-${Date.now()}-vu`,
-            role: "user",
-            content: `[Voice · Synapse Inter] ${finalText}`,
-            createdAt: now,
-          };
-          const assistantMsg: AgentMessage = {
-            id: `msg-${Date.now()}-va`,
-            role: "assistant",
-            content: agentRes.reply,
-            createdAt: now,
-            trace: agentRes.trace,
-          };
-          const updatedThreads = threads.map((t) =>
-            t.id === target.id
-              ? {
-                  ...t,
-                  updatedAt: now,
-                  messages: [...t.messages, userMsg, assistantMsg],
-                }
-              : t
-          );
-          await saveAgentThreads(updatedThreads);
-        }
+        const userMsg: AgentMessage = {
+          id: `msg-${Date.now()}-vu`,
+          role: "user",
+          content: `[Voice · Synapse Inter] ${finalText}`,
+          createdAt: now,
+        };
+        const assistantMsg: AgentMessage = {
+          id: `msg-${Date.now()}-va`,
+          role: "assistant",
+          content: agentRes.reply,
+          createdAt: now,
+          trace: agentRes.trace,
+        };
+
+        const titleSnippet = finalText.slice(0, 42);
+        const newThread: AgentThread = {
+          id: `thread-voice-${Date.now()}`,
+          title: `Voice: ${titleSnippet}${finalText.length > 42 ? "…" : ""}`,
+          updatedAt: now,
+          messages: [userMsg, assistantMsg],
+        };
+        createdThreadId = newThread.id;
+        await saveAgentThreads([newThread, ...threads]);
       }
     }
 
@@ -147,6 +139,7 @@ export async function POST(req: Request) {
       fullTranscript: session.fullTranscript,
       status: session.status,
       matchedRooms,
+      threadId: createdThreadId,
       agentReply,
     });
   } catch (err) {

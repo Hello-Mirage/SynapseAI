@@ -8,6 +8,7 @@ import { enqueueInterCommand, isInterDeviceConnected } from "@/lib/inter";
 import { callLLMJson } from "@/lib/llm";
 import { executeMcpTool } from "@/lib/mcp";
 import { distillEmailToMemRooms } from "@/lib/memrooms";
+import { recordAutomationModule } from "@/lib/modules";
 import { adjustScheduleFromEvent } from "@/lib/schedule";
 import {
   detectExfiltrationOrInjection,
@@ -234,6 +235,7 @@ export async function processIncomingEvent(input: {
   subject: string;
   body: string;
   receivedAt?: string;
+  skipModuleRecord?: boolean;
 }): Promise<AutopilotRunLog> {
   const receivedAt = input.receivedAt || new Date().toISOString();
   const sanitized = sanitizeUntrustedContent(input.body);
@@ -612,6 +614,67 @@ export async function processIncomingEvent(input: {
   latestDb.lastRunAt = log.createdAt;
   latestDb.logs = [log, ...latestDb.logs].slice(0, 50);
   await saveAutopilotDb(latestDb);
+
+  if (!input.skipModuleRecord) {
+    const isWhatsApp =
+      input.from.toLowerCase().startsWith("whatsapp:") ||
+      input.subject.toLowerCase().startsWith("whatsapp");
+    await recordAutomationModule({
+      title: input.subject || `Automation from ${input.from}`,
+      triggerSource: isWhatsApp ? "whatsapp" : input.triggerSource,
+      status: extraSummaries.some((s) => s.includes("Telegram"))
+        ? "awaiting_approval"
+        : "completed",
+      inputSummary: `From ${input.from}: ${cleanBody.slice(0, 260)}`,
+      report: summary,
+      steps: [
+        {
+          label: "MemRooms Distillation",
+          detail: `Saved ${distilledShardsCount} note(s) across ${distilledRooms.join(", ") || "none"}.`,
+          status: distilledShardsCount > 0 ? "done" : "skipped",
+        },
+        ...(calendarActions.length > 0
+          ? [
+              {
+                label: "Google Calendar",
+                detail: calendarActions.map((c) => `${c.summary} (${c.status})`).join("; "),
+                status: "done" as const,
+              },
+            ]
+          : []),
+        ...(extraSummaries.length > 0
+          ? [
+              {
+                label: "Autopilot Actions",
+                detail: extraSummaries.join("; "),
+                status: "done" as const,
+              },
+            ]
+          : []),
+      ],
+      assets: [
+        ...(distilledShardsCount > 0
+          ? [
+              {
+                kind: "memroom_shard" as const,
+                title: `MemRooms (${distilledRooms.join(", ")})`,
+                detail: `${distilledShardsCount} distilled memory shard(s) saved.`,
+              },
+            ]
+          : []),
+        ...calendarActions.map((c) => ({
+          kind: "calendar_event" as const,
+          title: c.summary,
+          detail: c.status,
+        })),
+        {
+          kind: "report",
+          title: "Autopilot Summary Report",
+          detail: summary,
+        },
+      ],
+    }).catch(() => {});
+  }
 
   return log;
 }

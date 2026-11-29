@@ -7,7 +7,9 @@ use state::{AppState, InterRuntime, PublicStatus};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 #[derive(Debug, Deserialize)]
@@ -193,6 +195,44 @@ fn set_enabled_skills(
     guard.public_status()
 }
 
+fn sync_listening_overlay(app: &AppHandle, show: bool) {
+    if !show {
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.hide();
+        }
+        return;
+    }
+
+    if let Some(win) = app.get_webview_window("overlay") {
+        let _ = win.show();
+        return;
+    }
+
+    if let Ok(builder) = WebviewWindowBuilder::new(
+        app,
+        "overlay",
+        WebviewUrl::App("overlay.html".into()),
+    )
+    .title("Synapse Listening")
+    .inner_size(264.0, 56.0)
+    .position(24.0, 24.0)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(false)
+    .build()
+    {
+        let _ = builder.show();
+    }
+}
+
+#[tauri::command]
+fn stop_from_overlay(app: AppHandle) {
+    sync_listening_overlay(&app, false);
+    let _ = app.emit("inter://stop-listener", ());
+}
+
 #[tauri::command]
 fn set_listening_state(
     app: AppHandle,
@@ -206,6 +246,7 @@ fn set_listening_state(
     };
 
     let _ = sync_shortcuts(&app, &hotkey, listening);
+    sync_listening_overlay(&app, listening);
     let guard = state.0.lock().unwrap();
     Ok(guard.public_status())
 }
@@ -737,6 +778,7 @@ pub fn run() {
             set_hotkey,
             set_enabled_skills,
             set_listening_state,
+            stop_from_overlay,
             send_voice_chunk,
             add_watched_folder,
             remove_watched_folder,

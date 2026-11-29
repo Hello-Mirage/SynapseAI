@@ -1,12 +1,46 @@
 export type ActiveView =
   | "agent"
   | "autopilot"
+  | "modules"
   | "schedule"
   | "memrooms"
   | "inter"
   | "connectors"
   | "sandbox"
   | "settings";
+
+export interface ModuleStep {
+  label: string;
+  detail: string;
+  status: "done" | "skipped" | "blocked" | "pending";
+}
+
+export interface ModuleAsset {
+  kind:
+    | "memroom_shard"
+    | "timetable_block"
+    | "calendar_event"
+    | "bill"
+    | "followup"
+    | "pc_skill"
+    | "mcp_call"
+    | "report";
+  title: string;
+  detail: string;
+}
+
+export interface AutomationModule {
+  id: string;
+  title: string;
+  triggerSource: "gmail" | "whatsapp" | "telegram" | "webhook" | "agent" | "manual";
+  status: "completed" | "awaiting_approval" | "blocked" | "partial";
+  inputSummary: string;
+  report: string;
+  steps: ModuleStep[];
+  assets: ModuleAsset[];
+  createdAt: string;
+  completedAt: string;
+}
 
 export type ScheduleBlockKind =
   | "class"

@@ -7,6 +7,7 @@ import {
   distillEmailToMemRooms,
   searchMemRooms,
 } from "@/lib/memrooms";
+import { recordAutomationModule } from "@/lib/modules";
 import {
   getAgentThreads,
   getInterDb,
@@ -47,6 +48,7 @@ export async function handleTelegramAutonomousMessage(input: {
     from: input.from,
     subject: input.subject,
     body: input.body,
+    skipModuleRecord: true,
   });
 
   const isStudentPlanCue =
@@ -124,7 +126,9 @@ export async function handleTelegramAutonomousMessage(input: {
       content: m.content,
     })) ?? [];
 
-  const agentRes = await runSynapseAgent(enrichedPrompt, history);
+  const agentRes = await runSynapseAgent(enrichedPrompt, history, {
+    skipModuleRecord: true,
+  });
   let finalReply = agentRes.reply;
 
   // If running without cloud LLM or reply is short on a student test cue, synthesize a structured Notes + Total Plan
@@ -227,6 +231,71 @@ export async function handleTelegramAutonomousMessage(input: {
   if (actions.length > 0) {
     replyLines.push("", `Autonomous tasks: ${actions.join(" · ")}`);
   }
+
+  await recordAutomationModule({
+    title: isStudentPlanCue
+      ? `Study Plan: ${input.body.slice(0, 56)}`
+      : `Telegram: ${input.body.slice(0, 56)}`,
+    triggerSource: "telegram",
+    status: "completed",
+    inputSummary: input.body,
+    report: replyLines.join("\n"),
+    steps: [
+      {
+        label: "MemRooms Capture & Recall",
+        detail: `Saved ${autoLog.distilledShardsCount} shard(s); recalled ${importantFacts.length} context item(s).`,
+        status: "done",
+      },
+      {
+        label: "Desktop Notes Folder Check",
+        detail: pcNotesChecked
+          ? pcNotesOutput || "Checked connected PC for Notes folders."
+          : "Desktop client not connected.",
+        status: pcNotesChecked ? "done" : "skipped",
+      },
+      {
+        label: "Student Timetable Adjustment",
+        detail:
+          upcomingBlocks.length > 0
+            ? `${upcomingBlocks.length} active timetable block(s).`
+            : "No timetable changes needed.",
+        status: upcomingBlocks.length > 0 ? "done" : "skipped",
+      },
+      {
+        label: "Telegram Reply & Report",
+        detail: "Generated full response and saved assets to Module.",
+        status: "done",
+      },
+    ],
+    assets: [
+      ...importantFacts.slice(0, 4).map((f) => ({
+        kind: "memroom_shard" as const,
+        title: "Recalled MemRooms Context",
+        detail: f,
+      })),
+      ...(pcNotesChecked
+        ? [
+            {
+              kind: "pc_skill" as const,
+              title: "Desktop Notes Scan",
+              detail: pcNotesOutput || "run_shell",
+            },
+          ]
+        : []),
+      ...upcomingBlocks.slice(0, 3).map((b) => ({
+        kind: "timetable_block" as const,
+        title: "Student Timetable Block",
+        detail: b,
+      })),
+      {
+        kind: "report",
+        title: isStudentPlanCue
+          ? "Class Test Study Notes & Total Plan"
+          : "Telegram Autonomous Report",
+        detail: finalReply,
+      },
+    ],
+  }).catch(() => {});
 
   return {
     replyText: replyLines.join("\n").slice(0, 3900),

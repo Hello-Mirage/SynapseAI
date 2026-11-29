@@ -58,6 +58,7 @@ export function Sidebar({
       label: "Autopilot",
       badge: autopilotEnabled ? "ON" : undefined,
     },
+    { id: "modules", label: "Modules" },
     { id: "schedule", label: "Schedule" },
     {
       id: "memrooms",

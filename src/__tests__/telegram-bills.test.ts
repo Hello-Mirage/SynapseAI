@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AutopilotDatabase,
+  AutomationModule,
   BillRecord,
   FollowupDraft,
   InterDatabase,
@@ -17,6 +18,7 @@ let mockFollowups: FollowupDraft[];
 let mockTelegram: TelegramBotConfig;
 let mockScheduleDb: ScheduleDatabase;
 let mockInterDb: InterDatabase;
+let mockModulesDb: AutomationModule[];
 
 const sendGmailReplyMock = vi.fn(async (...args: [unknown]) => {
   void args;
@@ -93,6 +95,10 @@ vi.mock("@/lib/store", () => ({
   saveScheduleDb: vi.fn(async (next: ScheduleDatabase) => {
     mockScheduleDb = next;
   }),
+  getModulesDb: vi.fn(async () => mockModulesDb),
+  saveModulesDb: vi.fn(async (next: AutomationModule[]) => {
+    mockModulesDb = next;
+  }),
   getFollowupsDb: vi.fn(async () => mockFollowups),
   saveFollowupsDb: vi.fn(async (next: FollowupDraft[]) => {
     mockFollowups = next;
@@ -122,6 +128,7 @@ describe("Bills, follow-up drafts & Telegram approval bot", () => {
     mockBills = [];
     mockFollowups = [];
     mockScheduleDb = { blocks: [], updatedAt: "2026-11-29T00:00:00.000Z" };
+    mockModulesDb = [];
     mockInterDb = {
       pairingCode: "SYN-000000",
       device: {
@@ -303,5 +310,10 @@ describe("Bills, follow-up drafts & Telegram approval bot", () => {
     const botReply = sentPayloads[sentPayloads.length - 1].text ?? "";
     expect(botReply).toContain("Study Notes & Total Plan");
     expect(botReply).toContain("Autonomous tasks:");
+    expect(mockModulesDb).toHaveLength(1);
+    expect(mockModulesDb[0].triggerSource).toBe("telegram");
+    expect(mockModulesDb[0].steps.length).toBeGreaterThanOrEqual(4);
+    expect(mockModulesDb[0].assets.some((a) => a.kind === "report")).toBe(true);
+    expect(mockModulesDb[0].assets.some((a) => a.kind === "pc_skill")).toBe(true);
   });
 });

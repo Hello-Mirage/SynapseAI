@@ -288,10 +288,12 @@ async function flushVoiceChunk(isFinal) {
       listenerReply.textContent = res.agentReply;
       listenerReply.classList.remove("hidden");
     }
-    if (!isFinal) {
-      vadStatus.textContent = "Listening... speak naturally, press Enter to stop.";
+    if (isFinal) {
+      vadStatus.textContent = "Sent to Synapse — new conversation created.";
+      stopListenerBtn.textContent = "Close";
+      openListenerBtn.textContent = "Start Voice Listener";
     } else {
-      vadStatus.textContent = "Completed.";
+      vadStatus.textContent = "Listening... speak naturally, press Enter to stop.";
     }
   } catch (err) {
     vadStatus.textContent = `Chunk error: ${err}`;
@@ -308,6 +310,8 @@ async function startListening() {
 
   pairError.classList.add("hidden");
   listenerCard.classList.remove("hidden");
+  stopListenerBtn.textContent = "Stop (Enter)";
+  openListenerBtn.textContent = "Stop Voice Listener";
   listenerReply.classList.add("hidden");
   listenerReply.textContent = "";
   liveTranscript.textContent = "Listening for speech...";
@@ -454,7 +458,11 @@ openListenerBtn.addEventListener("click", () => {
 });
 
 stopListenerBtn.addEventListener("click", () => {
-  void stopListening(true);
+  if (isListening) {
+    void stopListening(true);
+  } else {
+    listenerCard.classList.add("hidden");
+  }
 });
 
 recordHotkeyBtn.addEventListener("click", () => {

@@ -4,6 +4,7 @@ import path from "path";
 import {
   AgentThread,
   AutopilotDatabase,
+  AutomationModule,
   BillRecord,
   FollowupDraft,
   GmailTokens,
@@ -31,6 +32,7 @@ const BILLS_FILE = path.join(DATA_DIR, "bills.json");
 const FOLLOWUPS_FILE = path.join(DATA_DIR, "followups.json");
 const TELEGRAM_FILE = path.join(DATA_DIR, "telegram.json");
 const SCHEDULE_FILE = path.join(DATA_DIR, "schedule.json");
+const MODULES_FILE = path.join(DATA_DIR, "modules.json");
 
 async function ensureDataDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -439,4 +441,13 @@ export async function getScheduleDb(): Promise<ScheduleDatabase> {
 
 export async function saveScheduleDb(db: ScheduleDatabase): Promise<void> {
   await writeJsonFile(SCHEDULE_FILE, db);
+}
+
+export async function getModulesDb(): Promise<AutomationModule[]> {
+  const existing = await readJsonFile<AutomationModule[]>(MODULES_FILE);
+  return Array.isArray(existing) ? existing : [];
+}
+
+export async function saveModulesDb(modules: AutomationModule[]): Promise<void> {
+  await writeJsonFile(MODULES_FILE, modules.slice(0, 100));
 }

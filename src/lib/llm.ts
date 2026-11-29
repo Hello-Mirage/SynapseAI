@@ -36,29 +36,43 @@ async function callGemini(
   expectJson: boolean
 ): Promise<string | null> {
   if (!config.geminiApiKey) return null;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    config.geminiModel
-  )}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+  const candidates = Array.from(
+    new Set([config.geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))
+  );
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        ...(expectJson ? { responseMimeType: "application/json" } : {}),
-      },
-    }),
-    signal: AbortSignal.timeout(20000),
-  });
+  for (const model of candidates) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
 
-  if (!res.ok) return null;
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          ...(expectJson ? { responseMimeType: "application/json" } : {}),
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
+      if (text) return text;
+    }
+
+    if (res.status !== 404 && res.status !== 400) {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 async function callOpenAI(

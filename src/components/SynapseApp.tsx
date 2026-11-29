@@ -21,6 +21,7 @@ import { AutopilotPanel } from "./AutopilotPanel";
 import { ConnectorsPanel } from "./ConnectorsPanel";
 import { InterPanel } from "./InterPanel";
 import { MemRoomsExplorer } from "./MemRoomsExplorer";
+import { ModulesPanel } from "./ModulesPanel";
 import { SandboxArena } from "./SandboxArena";
 import { SchedulePanel } from "./SchedulePanel";
 import { SettingsPanel } from "./SettingsPanel";
@@ -142,6 +143,31 @@ export function SynapseApp({
       setAutopilotState((await autoRes.json()) as AutopilotPublicState);
     }
   }, []);
+
+  useEffect(() => {
+    if (!interState.connected) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/agent");
+        if (!res.ok) return;
+        const data = (await res.json()) as { threads: AgentThread[] };
+        setThreads((prev) => {
+          const newest = data.threads[0];
+          if (
+            newest &&
+            newest.id.startsWith("thread-voice-") &&
+            !prev.some((t) => t.id === newest.id)
+          ) {
+            setActiveThreadId(newest.id);
+          }
+          return data.threads;
+        });
+      } catch {
+        // Non-fatal
+      }
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [interState.connected]);
 
   useEffect(() => {
     if (window.location.search) {
@@ -460,6 +486,8 @@ export function SynapseApp({
               onAction={handleAutopilotAction}
             />
           )}
+
+          {activeView === "modules" && <ModulesPanel />}
 
           {activeView === "schedule" && <SchedulePanel />}
 

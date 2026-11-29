@@ -11,6 +11,7 @@ import {
 } from "@/lib/inter";
 import { callLLMJson, callLLMText } from "@/lib/llm";
 import { executeMcpTool } from "@/lib/mcp";
+import { recordAutomationModule } from "@/lib/modules";
 import {
   buildLocalAgentReply,
   decomposePromptContexts,
@@ -48,7 +49,8 @@ export async function waitForInterCommandResult(
 
 export async function runSynapseAgent(
   prompt: string,
-  history: { role: "user" | "assistant"; content: string }[] = []
+  history: { role: "user" | "assistant"; content: string }[] = [],
+  options?: { skipModuleRecord?: boolean }
 ): Promise<{ reply: string; trace: MemRoomTrace }> {
   const [db, interDb, mcpDb, calStatus] = await Promise.all([
     getMemRoomsDb(),
@@ -436,8 +438,81 @@ export async function runSynapseAgent(
     providerUsed,
   };
 
+  const finalReply = replyText ?? buildLocalAgentReply(prompt, trace);
+
+  if (!options?.skipModuleRecord) {
+    await recordAutomationModule({
+      title: `Agent: ${prompt.slice(0, 64)}`,
+      triggerSource: "agent",
+      status: "completed",
+      inputSummary: prompt,
+      report: finalReply,
+      steps: [
+        {
+          label: "MemRooms Recall",
+          detail: `Matched ${routing.matchedRooms.length} room(s), recalled ${routing.recalledShards.length} shard(s).`,
+          status: "done",
+        },
+        ...(dispatchedCommands.length > 0
+          ? [
+              {
+                label: "PC Skills",
+                detail: dispatchedCommands.map((c) => `${c.skill} (${c.status})`).join(", "),
+                status: "done" as const,
+              },
+            ]
+          : []),
+        ...(calendarActions.length > 0
+          ? [
+              {
+                label: "Google Calendar",
+                detail: calendarActions.map((c) => `${c.summary} (${c.status})`).join(", "),
+                status: "done" as const,
+              },
+            ]
+          : []),
+        ...(mcpCalls.length > 0
+          ? [
+              {
+                label: "MCP Tools",
+                detail: mcpCalls.map((m) => `${m.serverName}:${m.toolName}`).join(", "),
+                status: "done" as const,
+              },
+            ]
+          : []),
+      ],
+      assets: [
+        ...routing.recalledShards.slice(0, 5).map((s) => ({
+          kind: "memroom_shard" as const,
+          title: s.tie || s.roomIds.join(", "),
+          detail: s.fact,
+        })),
+        ...dispatchedCommands.map((c) => ({
+          kind: "pc_skill" as const,
+          title: c.skill,
+          detail: c.output || c.status,
+        })),
+        ...calendarActions.map((c) => ({
+          kind: "calendar_event" as const,
+          title: c.summary,
+          detail: c.status,
+        })),
+        ...mcpCalls.map((m) => ({
+          kind: "mcp_call" as const,
+          title: `${m.serverName} · ${m.toolName}`,
+          detail: m.output.slice(0, 200),
+        })),
+        {
+          kind: "report",
+          title: "Agent Synthesis Report",
+          detail: finalReply.slice(0, 400),
+        },
+      ],
+    }).catch(() => {});
+  }
+
   return {
-    reply: replyText ?? buildLocalAgentReply(prompt, trace),
+    reply: finalReply,
     trace,
   };
 }

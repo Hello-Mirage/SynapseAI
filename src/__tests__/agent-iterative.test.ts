@@ -34,6 +34,8 @@ vi.mock("@/lib/store", () => ({
     mockInterDb = next;
   }),
   getMcpDb: vi.fn(async (): Promise<McpDatabase> => ({ servers: [] })),
+  getModulesDb: vi.fn(async () => []),
+  saveModulesDb: vi.fn(async () => {}),
   getSynapseConfig: vi.fn(async () => ({
     provider: "gemini",
     geminiApiKey: "key",
