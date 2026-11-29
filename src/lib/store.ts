@@ -154,7 +154,7 @@ export async function getMemRoomsDb(): Promise<MemRoomsDatabase> {
   if (existing && Array.isArray(existing.rooms) && Array.isArray(existing.shards)) {
     return existing;
   }
-  const initial = createInitialMemRooms();
+  const initial: MemRoomsDatabase = { rooms: [], shards: [], ingestedIds: [] };
   await writeJsonFile(MEMROOMS_FILE, initial);
   return initial;
 }

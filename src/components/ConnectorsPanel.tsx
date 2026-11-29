@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, Search } from "lucide-react";
 import type { McpPreset } from "@/lib/mcp";
 import {
@@ -173,6 +173,7 @@ export function ConnectorsPanel({
   const [presetSearch, setPresetSearch] = useState<string>("");
   const [presetHint, setPresetHint] = useState<string>("");
   const [showMcpForm, setShowMcpForm] = useState(false);
+  const mcpFormRef = useRef<HTMLFormElement | null>(null);
   const [mcpName, setMcpName] = useState("");
   const [mcpCategory, setMcpCategory] = useState("Custom MCP");
   const [mcpDescription, setMcpDescription] = useState("");
@@ -318,6 +319,7 @@ export function ConnectorsPanel({
         : [
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/gmail.readonly",
+            "https://www.googleapis.com/auth/gmail.send",
             "https://www.googleapis.com/auth/calendar.readonly",
             "https://www.googleapis.com/auth/calendar.events",
           ];
@@ -357,6 +359,14 @@ export function ConnectorsPanel({
             }
             await onRefreshStatus();
             setShowSetupPrompt(false);
+            if (scopeMode !== "calendar") {
+              try {
+                const synced = await onSyncGmail({ maxResults: 50, query });
+                setSyncResult(synced);
+              } catch {
+                // Non-fatal; user can retry via Check Inbox
+              }
+            }
           } catch (err) {
             setAuthError(
               err instanceof Error ? err.message : "Failed to save session."
@@ -518,6 +528,9 @@ export function ConnectorsPanel({
     );
     setMcpError(null);
     setMcpNotice(null);
+    setTimeout(() => {
+      mcpFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 20);
   };
 
   const handleAddMcp = async (e: React.FormEvent) => {
@@ -658,9 +671,9 @@ export function ConnectorsPanel({
                     type="button"
                     disabled={signingIn}
                     onClick={() => void handleConnectGoogle("all")}
-                    className="text-xs font-medium text-[#1C1A17] underline decoration-[#DCD5C7] underline-offset-4 transition-colors hover:decoration-[#1C1A17] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-[7px] border border-[#1C1A17] bg-[#1C1A17] px-3.5 py-1.5 text-xs font-medium text-[#FAF7F1] transition-colors hover:bg-[#33302A] disabled:opacity-50"
                   >
-                    {signingIn ? "Connecting..." : "Connect"}
+                    {signingIn ? "Signing in..." : "Sign in with Google"}
                   </button>
                 ) : (
                   <button
@@ -760,32 +773,121 @@ export function ConnectorsPanel({
             {showSetupPrompt && !gmailStatus?.connected && (
               <form
                 onSubmit={handleSaveAndSignIn}
-                className="mt-5 space-y-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4"
+                className="mt-5 space-y-4 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4"
               >
-                <div className="text-xs font-medium text-[#1C1A17]">
-                  First-time Google sign-in setup
+                <div>
+                  <div className="text-xs font-medium text-[#1C1A17]">
+                    First-time Google Sign-In Setup (1 minute, once per host)
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6B655A]">
+                    Once you save your Google OAuth Client ID here (or set{" "}
+                    <code>GOOGLE_CLIENT_ID</code> in <code>.env</code>), every
+                    user gets one-click <strong>Sign in with Google</strong>{" "}
+                    for Gmail + Calendar.
+                  </p>
                 </div>
-                <p className="text-xs leading-relaxed text-[#6B655A]">
-                  Paste your Google app ID (and optional secret pass) once to
-                  open Google sign-in.
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={clientIdInput}
-                    onChange={(e) => setClientIdInput(e.target.value)}
-                    placeholder="Google app ID"
-                    className={inputClass}
-                    required
-                  />
-                  <input
-                    type="password"
-                    value={clientSecretInput}
-                    onChange={(e) => setClientSecretInput(e.target.value)}
-                    placeholder="•••••••••••• (optional secret pass)"
-                    className={inputClass}
-                  />
+
+                <div className="space-y-2 rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] p-3 text-xs text-[#1C1A17]">
+                  <div className="font-medium">
+                    Step 1 · Enable APIs &amp; Create Web OAuth Client
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href="https://console.cloud.google.com/apis/library/gmail.googleapis.com"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1 text-[11px] hover:border-[#1C1A17]"
+                    >
+                      1a. Enable Gmail API ↗
+                    </a>
+                    <a
+                      href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1 text-[11px] hover:border-[#1C1A17]"
+                    >
+                      1b. Enable Calendar API ↗
+                    </a>
+                    <a
+                      href="https://console.cloud.google.com/apis/credentials/oauthclient"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-[6px] border border-[#1C1A17] bg-[#1C1A17] px-2.5 py-1 text-[11px] text-[#FAF7F1] hover:bg-[#33302A]"
+                    >
+                      2. Create Web OAuth Client ↗
+                    </a>
+                  </div>
+
+                  <div className="pt-1 text-[11px] text-[#6B655A]">
+                    Copy &amp; paste these into your Web OAuth Client:
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1.5 font-mono text-[11px]">
+                    <span className="truncate">
+                      Origin:{" "}
+                      {typeof window !== "undefined"
+                        ? window.location.origin
+                        : "http://localhost:3000"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void navigator.clipboard.writeText(
+                          typeof window !== "undefined"
+                            ? window.location.origin
+                            : "http://localhost:3000"
+                        )
+                      }
+                      className="shrink-0 font-sans text-[11px] underline decoration-[#DCD5C7] underline-offset-2 hover:decoration-[#1C1A17]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1.5 font-mono text-[11px]">
+                    <span className="truncate">
+                      Redirect:{" "}
+                      {typeof window !== "undefined"
+                        ? `${window.location.origin}/api/gmail/callback`
+                        : "http://localhost:3000/api/gmail/callback"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void navigator.clipboard.writeText(
+                          typeof window !== "undefined"
+                            ? `${window.location.origin}/api/gmail/callback`
+                            : "http://localhost:3000/api/gmail/callback"
+                        )
+                      }
+                      className="shrink-0 font-sans text-[11px] underline decoration-[#DCD5C7] underline-offset-2 hover:decoration-[#1C1A17]"
+                    >
+                      Copy
+                    </button>
+                  </div>
                 </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-[#1C1A17]">
+                    Step 2 · Paste Client ID &amp; Sign in
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={clientIdInput}
+                      onChange={(e) => setClientIdInput(e.target.value)}
+                      placeholder="Paste Google Client ID (.apps.googleusercontent.com)"
+                      className={inputClass}
+                      required
+                    />
+                    <input
+                      type="password"
+                      value={clientSecretInput}
+                      onChange={(e) => setClientSecretInput(e.target.value)}
+                      placeholder="Client Secret (optional for popup)"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
                 <div className="flex justify-end gap-3 pt-1">
                   <button
                     type="button"
@@ -799,7 +901,7 @@ export function ConnectorsPanel({
                     disabled={signingIn}
                     className="rounded-[7px] bg-[#1C1A17] px-3.5 py-1.5 text-xs font-medium text-[#FAF7F1] transition-colors hover:bg-[#33302A] disabled:opacity-50"
                   >
-                    {signingIn ? "Opening..." : "Continue with Google"}
+                    {signingIn ? "Opening Google..." : "Save & Sign in with Google"}
                   </button>
                 </div>
               </form>
@@ -1100,54 +1202,18 @@ export function ConnectorsPanel({
                 ))}
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {mcpPresets
-                  .filter((p) => {
-                    if (
-                      presetCategory !== "All" &&
-                      p.category !== presetCategory
-                    ) {
-                      return false;
-                    }
-                    const q = presetSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      p.name.toLowerCase().includes(q) ||
-                      p.description.toLowerCase().includes(q) ||
-                      p.category.toLowerCase().includes(q)
-                    );
-                  })
-                  .map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyPreset(preset)}
-                      className="flex flex-col justify-between rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-3 text-left transition-colors hover:border-[#1C1A17]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#1C1A17]">
-                          {preset.name}
-                        </span>
-                        <span className="text-[11px] text-[#6B655A]">Add</span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-[#6B655A]">
-                        {preset.description}
-                      </p>
-                    </button>
-                  ))}
-              </div>
-
               {mcpNotice && (
                 <p className="text-xs text-[#6B655A]">{mcpNotice}</p>
               )}
               {mcpError && (
-                <p className="text-xs text-[#6B655A]">{mcpError}</p>
+                <p className="text-xs text-[#8A2E24]">{mcpError}</p>
               )}
 
               {showMcpForm && (
                 <form
+                  ref={mcpFormRef}
                   onSubmit={handleAddMcp}
-                  className="space-y-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4"
+                  className="space-y-3 rounded-[8px] border border-[#1C1A17] bg-[#FAF7F1] p-4"
                 >
                   {presetHint && (
                     <p className="text-xs text-[#6B655A]">{presetHint}</p>
@@ -1247,6 +1313,43 @@ export function ConnectorsPanel({
                   </div>
                 </form>
               )}
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {mcpPresets
+                  .filter((p) => {
+                    if (
+                      presetCategory !== "All" &&
+                      p.category !== presetCategory
+                    ) {
+                      return false;
+                    }
+                    const q = presetSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      p.name.toLowerCase().includes(q) ||
+                      p.description.toLowerCase().includes(q) ||
+                      p.category.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPreset(preset)}
+                      className="flex flex-col justify-between rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-3 text-left transition-colors hover:border-[#1C1A17]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[#1C1A17]">
+                          {preset.name}
+                        </span>
+                        <span className="text-[11px] text-[#6B655A]">Add</span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-[#6B655A]">
+                        {preset.description}
+                      </p>
+                    </button>
+                  ))}
+              </div>
 
               {/* Connected MCP Servers */}
               <div className="divide-y divide-[#DCD5C7] border-t border-[#DCD5C7]">

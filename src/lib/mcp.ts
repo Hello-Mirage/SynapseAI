@@ -103,6 +103,16 @@ export const MCP_PRESETS: McpPreset[] = [
     headersTemplate: { Authorization: "Bearer " },
     hint: "Connect via Google Drive MCP endpoint.",
   },
+  {
+    id: "notebooklm-mcp",
+    name: "Google NotebookLM (MCP)",
+    category: "Notes & Docs",
+    description: "Send distilled notes, study guides, and PDFs into NotebookLM notebooks.",
+    transport: "stdio",
+    command: "uvx",
+    args: ["notebooklm-mcp"],
+    hint: "Requires uvx + notebooklm-mcp installed; Studio also exports NotebookLM source packs automatically.",
+  },
 
   // Tasks & Projects
   {
@@ -149,6 +159,16 @@ export const MCP_PRESETS: McpPreset[] = [
   },
 
   // Messaging
+  {
+    id: "gmail-mcp",
+    name: "Gmail (MCP)",
+    category: "Messaging",
+    description: "Search, read, draft, and manage Gmail threads directly as MCP tools.",
+    transport: "stdio",
+    command: "npx",
+    args: ["-y", "@gongrzhe/server-gmail-autoauth-mcp"],
+    hint: "Runs local Gmail MCP; or use the built-in Sign in with Google button at the top of Connectors.",
+  },
   {
     id: "discord",
     name: "Discord",
