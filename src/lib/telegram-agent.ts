@@ -1,7 +1,9 @@
 import { runSynapseAgent, waitForInterCommandResult } from "@/lib/agent";
 import { processIncomingEvent } from "@/lib/autopilot";
 import { enqueueInterCommand, isInterDeviceConnected } from "@/lib/inter";
+import { isKillSwitchEngaged } from "@/lib/killswitch";
 import { callLLMText } from "@/lib/llm";
+import { sendTelegramEventStartNotice } from "@/lib/telegram";
 import {
   decomposePromptContexts,
   distillEmailToMemRooms,
@@ -42,6 +44,24 @@ export async function handleTelegramAutonomousMessage(input: {
   subject: string;
   body: string;
 }): Promise<TelegramAutonomousResult> {
+  if (await isKillSwitchEngaged()) {
+    return {
+      replyText: "🛑 Synapse Kill Switch is active. Send /resume to re-enable.",
+      aiReply: "🛑 Synapse Kill Switch is active.",
+      distilledRooms: [],
+      distilledShardsCount: 0,
+      calendarCount: 0,
+      mcpCount: 0,
+      skillCount: 0,
+      pcNotesChecked: false,
+    };
+  }
+
+  void sendTelegramEventStartNotice({
+    title: input.body.slice(0, 64),
+    source: "telegram",
+  });
+
   const autoLog = await processIncomingEvent({
     triggerSource: "webhook",
     externalId: input.externalId,

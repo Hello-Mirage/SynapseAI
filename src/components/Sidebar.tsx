@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import { RotateCcw, ShieldAlert, X } from "lucide-react";
 import { SynapseLogo } from "@/components/SynapseLogo";
 import {
   ActiveView,
@@ -22,6 +22,8 @@ interface SidebarProps {
   shardCount: number;
   mcpCount: number;
   autopilotEnabled: boolean;
+  killSwitchActive?: boolean;
+  onToggleKillSwitch?: () => void;
   interConnected: boolean;
   gmailStatus: GmailStatus | null;
   config: PublicSynapseConfig | null;
@@ -41,6 +43,8 @@ export function Sidebar({
   shardCount,
   mcpCount,
   autopilotEnabled,
+  killSwitchActive = false,
+  onToggleKillSwitch,
   interConnected,
   gmailStatus,
   config,
@@ -195,6 +199,30 @@ export function Sidebar({
       </div>
 
       <div className="border-t border-line px-6 py-4 text-xs">
+        {onToggleKillSwitch && (
+          <button
+            type="button"
+            onClick={onToggleKillSwitch}
+            className={`mb-3 flex w-full items-center justify-center gap-2 rounded-[7px] border px-3 py-2 text-xs font-medium transition-colors ${
+              killSwitchActive
+                ? "border-[#8A2E24] bg-[#8A2E24] text-[#FAF7F1] hover:bg-[#70241C]"
+                : "border-[#C97B72] bg-[#FAF7F1] text-[#8A2E24] hover:bg-[#F5E6E4]"
+            }`}
+          >
+            {killSwitchActive ? (
+              <>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Kill Switch Active · Resume
+              </>
+            ) : (
+              <>
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Emergency Kill Switch
+              </>
+            )}
+          </button>
+        )}
+
         <div className="divide-y divide-line">
           <div className="flex items-center justify-between py-2">
             <span className="text-quiet">AI Mode</span>

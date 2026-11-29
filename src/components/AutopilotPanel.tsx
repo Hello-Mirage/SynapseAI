@@ -10,7 +10,9 @@ import {
   Play,
   Power,
   RefreshCw,
+  RotateCcw,
   Send,
+  ShieldAlert,
   Trash2,
   Webhook,
   Zap,
@@ -76,10 +78,9 @@ export function AutopilotPanel({
         setTgNotice(`Polled Telegram: ${data.processed} update(s) processed.`);
       } else if (data.status?.botUsername) {
         setTgNotice(
-          `Connected @${data.status.botUsername}${
-            data.status.chatId
-              ? ` (Chat ID: ${data.status.chatId})`
-              : " — send /start to your bot then click Poll Bot Now."
+          `Connected @${data.status.botUsername}${data.status.chatId
+            ? ` (Chat ID: ${data.status.chatId})`
+            : " — send /start to your bot then click Poll Bot Now."
           }`
         );
       } else {
@@ -195,8 +196,65 @@ export function AutopilotPanel({
               <Power className="h-3.5 w-3.5" />
               {state.enabled ? "Autopilot On" : "Enable Autopilot"}
             </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void runAction({
+                  action: state.killSwitch
+                    ? "resume-from-killswitch"
+                    : "kill-switch",
+                })
+              }
+              className={`inline-flex items-center gap-2 rounded-[7px] border px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50 ${state.killSwitch
+                ? "border-[#8A2E24] bg-[#8A2E24] text-[#FAF7F1] hover:bg-[#70241C]"
+                : "border-[#C97B72] bg-[#FAF7F1] text-[#8A2E24] hover:bg-[#F5E6E4]"
+                }`}
+            >
+              {state.killSwitch ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Resume Agent
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  Kill Switch
+                </>
+              )}
+            </button>
           </div>
         </header>
+
+        {state.killSwitch && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#C97B72] bg-[#FAF7F1] px-4 py-3 text-xs text-[#8A2E24]">
+            <div>
+              <p className="font-medium">
+                Emergency Kill Switch is engaged — all autonomous runs are halted.
+              </p>
+              <p className="mt-0.5 text-[#6B655A]">
+                Autopilot triggers, Telegram autonomous actions, and queued PC
+                commands are stopped
+                {state.killSwitchAt
+                  ? ` since ${new Date(state.killSwitchAt).toLocaleString()}`
+                  : ""}
+                . You can also send <code>/resume</code> on Telegram.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void runAction({ action: "resume-from-killswitch" })
+              }
+              className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#8A2E24] bg-[#8A2E24] px-3 py-1.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#70241C] disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Resume
+            </button>
+          </div>
+        )}
 
         {(error || state.lastError) && (
           <div className="mt-6 rounded-[8px] border border-[#C97B72] bg-[#FAF7F1] px-4 py-3 text-xs text-[#8A2E24]">
@@ -448,79 +506,27 @@ export function AutopilotPanel({
 
           {((state.bills?.length ?? 0) > 0 ||
             (state.followups?.length ?? 0) > 0) && (
-            <div className="mt-5 space-y-2.5">
-              <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
-                Bills &amp; Follow-up Approvals
-              </div>
-
-              {(state.bills ?? []).slice(0, 8).map((bill) => (
-                <div
-                  key={bill.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-[#1C1A17]">
-                      Bill: {bill.vendor}
-                      {bill.amount ? ` · ${bill.amount}` : ""}
-                      {bill.dueDate ? ` · Due ${bill.dueDate}` : ""}
-                    </div>
-                    <div className="mt-0.5 truncate text-xs text-[#6B655A]">
-                      {bill.subject} · Status: {bill.status}
-                    </div>
-                  </div>
-                  {bill.status === "pending_approval" && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void runTelegramAction({
-                            action: "resolve",
-                            decision: "approve",
-                            kind: "bill",
-                            id: bill.id,
-                          })
-                        }
-                        className="rounded-[6px] bg-[#1C1A17] px-2.5 py-1 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
-                      >
-                        Approve &amp; Pay
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void runTelegramAction({
-                            action: "resolve",
-                            decision: "reject",
-                            kind: "bill",
-                            id: bill.id,
-                          })
-                        }
-                        className="rounded-[6px] border border-[#DCD5C7] px-2.5 py-1 text-xs text-[#6B655A] hover:text-[#1C1A17]"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  )}
+              <div className="mt-5 space-y-2.5">
+                <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B655A]">
+                  Bills &amp; Follow-up Approvals
                 </div>
-              ))}
 
-              {(state.followups ?? []).slice(0, 8).map((fup) => (
-                <div
-                  key={fup.id}
-                  className="space-y-2 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                {(state.bills ?? []).slice(0, 8).map((bill) => (
+                  <div
+                    key={bill.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
+                  >
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-medium text-[#1C1A17]">
-                        Follow-up to {fup.to}
+                        Bill: {bill.vendor}
+                        {bill.amount ? ` · ${bill.amount}` : ""}
+                        {bill.dueDate ? ` · Due ${bill.dueDate}` : ""}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-[#6B655A]">
-                        {fup.subject} · Status: {fup.status}
-                        {fup.note ? ` (${fup.note})` : ""}
+                        {bill.subject} · Status: {bill.status}
                       </div>
                     </div>
-                    {fup.status === "pending_approval" && (
+                    {bill.status === "pending_approval" && (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -529,13 +535,13 @@ export function AutopilotPanel({
                             void runTelegramAction({
                               action: "resolve",
                               decision: "approve",
-                              kind: "followup",
-                              id: fup.id,
+                              kind: "bill",
+                              id: bill.id,
                             })
                           }
                           className="rounded-[6px] bg-[#1C1A17] px-2.5 py-1 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
                         >
-                          Approve &amp; Send
+                          Approve &amp; Pay
                         </button>
                         <button
                           type="button"
@@ -544,8 +550,8 @@ export function AutopilotPanel({
                             void runTelegramAction({
                               action: "resolve",
                               decision: "reject",
-                              kind: "followup",
-                              id: fup.id,
+                              kind: "bill",
+                              id: bill.id,
                             })
                           }
                           className="rounded-[6px] border border-[#DCD5C7] px-2.5 py-1 text-xs text-[#6B655A] hover:text-[#1C1A17]"
@@ -555,13 +561,65 @@ export function AutopilotPanel({
                       </div>
                     )}
                   </div>
-                  <p className="whitespace-pre-wrap rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs text-[#1C1A17]">
-                    {fup.draftBody}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+
+                {(state.followups ?? []).slice(0, 8).map((fup) => (
+                  <div
+                    key={fup.id}
+                    className="space-y-2 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-medium text-[#1C1A17]">
+                          Follow-up to {fup.to}
+                        </div>
+                        <div className="mt-0.5 truncate text-xs text-[#6B655A]">
+                          {fup.subject} · Status: {fup.status}
+                          {fup.note ? ` (${fup.note})` : ""}
+                        </div>
+                      </div>
+                      {fup.status === "pending_approval" && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void runTelegramAction({
+                                action: "resolve",
+                                decision: "approve",
+                                kind: "followup",
+                                id: fup.id,
+                              })
+                            }
+                            className="rounded-[6px] bg-[#1C1A17] px-2.5 py-1 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
+                          >
+                            Approve &amp; Send
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void runTelegramAction({
+                                action: "resolve",
+                                decision: "reject",
+                                kind: "followup",
+                                id: fup.id,
+                              })
+                            }
+                            className="rounded-[6px] border border-[#DCD5C7] px-2.5 py-1 text-xs text-[#6B655A] hover:text-[#1C1A17]"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs text-[#1C1A17]">
+                      {fup.draftBody}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
         </section>
 
         {/* Section 2: Incoming Webhook & Simulator */}
@@ -652,7 +710,84 @@ export function AutopilotPanel({
           </form>
         </section>
 
-        {/* Section 3: Trigger Feed */}
+        {/* Section 3: 24/7 Live Agent Activity */}
+        <section className="border-b border-[#DCD5C7] py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                style={SERIF_FONT}
+                className="flex items-center gap-2 text-xl font-normal text-[#1C1A17]"
+              >
+                <Activity className="h-4 w-4 text-[#6B655A]" />
+                24/7 Live Agent Activity
+              </h2>
+              <p className="mt-1 text-xs text-[#6B655A]">
+                See what Synapse is actively running right now — and what it is
+                skipping or waiting on.
+              </p>
+            </div>
+            <span
+              className={`rounded-[6px] border px-2.5 py-1 text-[11px] font-medium ${
+                state.killSwitch
+                  ? "border-[#C97B72] bg-[#FAF7F1] text-[#8A2E24]"
+                  : state.isTicking
+                  ? "border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1]"
+                  : state.enabled
+                  ? "border-[#DCD5C7] bg-[#FAF7F1] text-[#1C1A17]"
+                  : "border-[#DCD5C7] bg-[#F2EEE6] text-[#6B655A]"
+              }`}
+            >
+              {state.killSwitch
+                ? "Halted (Kill Switch)"
+                : state.isTicking
+                ? "Running Check..."
+                : state.enabled
+                ? `24/7 Active · Every ${state.pollIntervalSec}s`
+                : "24/7 Paused"}
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {(state.activityFeed ?? []).length === 0 ? (
+              <div className="rounded-[8px] border border-dashed border-[#DCD5C7] bg-[#FAF7F1]/60 p-5 text-center text-xs text-[#6B655A]">
+                Click <strong>Run Check Now</strong> or enable{" "}
+                <strong>Autopilot</strong> to see the 24/7 agent heartbeat log.
+              </div>
+            ) : (
+              (state.activityFeed ?? []).slice(0, 12).map((act) => (
+                <div
+                  key={act.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] px-4 py-2.5 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-[5px] border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                          act.outcome === "done" || act.outcome === "doing"
+                            ? "border-[#1C1A17] bg-[#1C1A17] text-[#FAF7F1]"
+                            : act.outcome === "blocked"
+                            ? "border-[#C97B72] bg-[#F5E6E4] text-[#8A2E24]"
+                            : "border-[#DCD5C7] bg-[#F2EEE6] text-[#6B655A]"
+                        }`}
+                      >
+                        {act.outcome}
+                      </span>
+                      <span className="font-medium text-[#1C1A17]">
+                        {act.action}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[#6B655A]">{act.reason}</p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-[#6B655A]">
+                    {new Date(act.timestamp).toLocaleTimeString()}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+
+        {/* Section 4: Trigger Feed */}
         <section className="py-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

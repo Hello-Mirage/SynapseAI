@@ -1,5 +1,11 @@
 import { sendGmailReply } from "@/lib/gmail";
 import {
+  disengageKillSwitch,
+  engageKillSwitch,
+  isKillSwitchEngaged,
+} from "@/lib/killswitch";
+import { distillEmailToMemRooms } from "@/lib/memrooms";
+import {
   getBillsDb,
   getFollowupsDb,
   getTelegramConfig,
@@ -145,8 +151,34 @@ export async function sendTelegramApprovalRequest(input: {
           callback_data: `reject:${input.kind}:${input.id}`,
         },
       ],
+      [
+        {
+          text: "🛑 Kill Switch (Stop Agent)",
+          callback_data: "kill:agent:now",
+        },
+      ],
     ],
   });
+}
+
+/** Send an immediate Telegram alert when an autonomous event starts, with an inline Kill Switch button. */
+export async function sendTelegramEventStartNotice(input: {
+  title: string;
+  source: string;
+}): Promise<void> {
+  await sendTelegramText(
+    `⚡ Event started (${input.source}): ${input.title}\nTap below anytime to stop all automation.`,
+    {
+      inline_keyboard: [
+        [
+          {
+            text: "🛑 Kill Switch (Stop Now)",
+            callback_data: "kill:agent:now",
+          },
+        ],
+      ],
+    }
+  ).catch(() => {});
 }
 
 export async function resolveApprovalAction(input: {
@@ -177,6 +209,15 @@ export async function resolveApprovalAction(input: {
     target.updatedAt = now;
     bills[idx] = target;
     await saveBillsDb(bills);
+
+    await distillEmailToMemRooms({
+      channel: "manual",
+      externalId: `bill-res-${target.id}-${target.status}`,
+      from: "Synapse Finance",
+      subject: `Bill ${target.status}: ${target.vendor}`,
+      body: `Bill from ${target.vendor} (${target.amount ?? "unknown amount"}) was ${target.status}.`,
+      receivedAt: now,
+    }).catch(() => {});
 
     return {
       ok: true,
@@ -244,6 +285,26 @@ export async function handleTelegramUpdate(
 
   if (update.callback_query?.data) {
     const [action, kind, id] = update.callback_query.data.split(":");
+
+    if (action === "kill") {
+      await engageKillSwitch("Stopped via Telegram inline Kill Switch.");
+      if (cfg.botToken) {
+        await telegramApi(cfg.botToken, "answerCallbackQuery", {
+          callback_query_id: update.callback_query.id,
+          text: "🛑 Kill Switch engaged! All automation stopped.",
+        });
+        const msg = update.callback_query.message;
+        if (msg?.chat?.id && msg?.message_id) {
+          await telegramApi(cfg.botToken, "editMessageText", {
+            chat_id: msg.chat.id,
+            message_id: msg.message_id,
+            text: `${msg.text ?? ""}\n\n🛑 KILL SWITCH ENGAGED — Automation stopped. Send /resume to re-enable.`,
+          });
+        }
+      }
+      return { handled: true, note: "Kill switch engaged via Telegram." };
+    }
+
     if (
       (action === "approve" || action === "reject") &&
       (kind === "bill" || kind === "followup") &&
@@ -282,8 +343,34 @@ export async function handleTelegramUpdate(
   const text = (message.text ?? "").trim();
   if (!text) return { handled: false };
 
+  if (text === "/kill" || text === "/stop") {
+    await engageKillSwitch("Stopped via Telegram /kill command.");
+    if (cfg.botToken) {
+      await telegramApi(cfg.botToken, "sendMessage", {
+        chat_id: chatIdStr,
+        text: "🛑 KILL SWITCH ENGAGED — All Synapse automations, Autopilot, and queued PC tasks have been stopped.\nSend /resume when you want to turn Synapse back on.",
+      });
+    }
+    return { handled: true, note: "Kill switch engaged via Telegram /kill." };
+  }
+
+  if (text === "/resume") {
+    await disengageKillSwitch();
+    if (cfg.botToken) {
+      await telegramApi(cfg.botToken, "sendMessage", {
+        chat_id: chatIdStr,
+        text: "✅ Synapse resumed — Kill Switch cleared.",
+      });
+    }
+    return { handled: true, note: "Kill switch disengaged via Telegram /resume." };
+  }
+
   if (text === "/start" || text === "/status") {
-    const [bills, followups] = await Promise.all([getBillsDb(), getFollowupsDb()]);
+    const [bills, followups, killed] = await Promise.all([
+      getBillsDb(),
+      getFollowupsDb(),
+      isKillSwitchEngaged(),
+    ]);
     const pendingBills = bills.filter((b) => b.status === "pending_approval").length;
     const pendingDrafts = followups.filter(
       (f) => f.status === "pending_approval"
@@ -293,12 +380,13 @@ export async function handleTelegramUpdate(
       await telegramApi(cfg.botToken, "sendMessage", {
         chat_id: chatIdStr,
         text: [
-          "Synapse Approval Bot connected.",
+          "Synapse Approval & Control Bot connected.",
+          `Status: ${killed ? "🛑 STOPPED (Kill Switch active)" : "🟢 Active"}`,
           `Chat ID: ${chatIdStr}`,
           `Pending bills: ${pendingBills}`,
           `Pending follow-ups: ${pendingDrafts}`,
           "",
-          "Send any note/reminder here to route it into Synapse Autopilot.",
+          "Commands: /kill (stop everything), /resume (re-enable), or send any message/task.",
         ].join("\n"),
       });
     }
@@ -306,6 +394,15 @@ export async function handleTelegramUpdate(
   }
 
   if (onIncomingText) {
+    if (await isKillSwitchEngaged()) {
+      if (cfg.botToken) {
+        await telegramApi(cfg.botToken, "sendMessage", {
+          chat_id: chatIdStr,
+          text: "🛑 Synapse Kill Switch is active. Send /resume to re-enable.",
+        });
+      }
+      return { handled: true, note: "Ignored message while kill switch active." };
+    }
     const sender =
       message.from?.username
         ? `telegram:@${message.from.username}`

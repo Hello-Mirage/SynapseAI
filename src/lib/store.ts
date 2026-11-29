@@ -340,6 +340,8 @@ export async function getAutopilotDb(): Promise<AutopilotDatabase> {
   if (existing && typeof existing.enabled === "boolean") {
     return {
       enabled: existing.enabled,
+      killSwitch: Boolean(existing.killSwitch),
+      killSwitchAt: existing.killSwitchAt,
       pollIntervalSec: existing.pollIntervalSec || 60,
       gmailQuery: existing.gmailQuery || "newer_than:3d",
       webhookSecret: existing.webhookSecret || generateWebhookSecret(),
@@ -358,6 +360,7 @@ export async function getAutopilotDb(): Promise<AutopilotDatabase> {
   }
   const initial: AutopilotDatabase = {
     enabled: false,
+    killSwitch: false,
     pollIntervalSec: 60,
     gmailQuery: "newer_than:3d",
     webhookSecret: generateWebhookSecret(),

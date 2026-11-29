@@ -185,42 +185,57 @@ export async function transcribeAudioChunk(params: {
   const mimeType = params.mimeType || "audio/wav";
 
   const tryGemini = async () => {
-    if (!config.geminiApiKey) return null;
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      config.geminiModel
-    )}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+    if (!config.geminiApiKey || !params.audioBase64) return null;
+    const models = Array.from(
+      new Set([config.geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))
+    );
 
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
+    for (const model of models) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
               {
-                text: "Transcribe the spoken speech in this audio chunk verbatim. If there is only background noise or silence, return an empty string.",
-              },
-              {
-                inlineData: {
-                  mimeType,
-                  data: params.audioBase64,
-                },
+                role: "user",
+                parts: [
+                  {
+                    text: "Transcribe the spoken speech in this audio chunk verbatim. If there is only background noise or silence, return an empty string.",
+                  },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: params.audioBase64,
+                    },
+                  },
+                ],
               },
             ],
-          },
-        ],
-        generationConfig: { temperature: 0 },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
+            generationConfig: { temperature: 0 },
+          }),
+          signal: AbortSignal.timeout(8_000),
+        });
 
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-    return { transcript: text, providerUsed: "gemini-audio" };
+        if (res.ok) {
+          const data = (await res.json()) as {
+            candidates?: { content?: { parts?: { text?: string }[] } }[];
+          };
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+          return { transcript: text, providerUsed: "gemini-audio" };
+        }
+        if (res.status !== 404 && res.status !== 400) {
+          return null;
+        }
+      } catch {
+        return null;
+      }
+    }
+    return null;
   };
 
   const tryOpenAI = async () => {

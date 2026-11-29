@@ -195,8 +195,9 @@ describe("Bills, follow-up drafts & Telegram approval bot", () => {
     expect(mockBills[0].dueDate).toBe("2026-12-03");
     expect(mockBills[0].status).toBe("pending_approval");
     expect(mockBills[0].telegramMessageId).toBe(701);
-    expect(tgCalls).toHaveLength(1);
+    expect(tgCalls).toHaveLength(2);
     expect(tgCalls[0].url).toContain("api.telegram.org/bot123456%3ATEST_BOT_TOKEN/sendMessage");
+    expect(tgCalls[1].url).toContain("api.telegram.org/bot123456%3ATEST_BOT_TOKEN/sendMessage");
     expect(log.summary).toContain("queued bill");
   });
 

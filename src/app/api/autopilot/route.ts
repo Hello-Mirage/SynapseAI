@@ -10,6 +10,7 @@ import {
   getAutopilotDb,
   saveAutopilotDb,
 } from "@/lib/store";
+import { disengageKillSwitch, engageKillSwitch } from "@/lib/killswitch";
 import { AutopilotRules } from "@/types/synapse";
 
 export async function GET() {
@@ -27,7 +28,9 @@ export async function POST(req: Request) {
         | "run-now"
         | "simulate"
         | "regenerate-secret"
-        | "clear-logs";
+        | "clear-logs"
+        | "kill-switch"
+        | "resume-from-killswitch";
       enabled?: boolean;
       pollIntervalSec?: number;
       gmailQuery?: string;
@@ -38,6 +41,16 @@ export async function POST(req: Request) {
     };
 
     const db = await getAutopilotDb();
+
+    if (body.action === "kill-switch") {
+      await engageKillSwitch("Stopped via Website Kill Switch.");
+      return NextResponse.json(await getAutopilotPublicState());
+    }
+
+    if (body.action === "resume-from-killswitch") {
+      await disengageKillSwitch();
+      return NextResponse.json(await getAutopilotPublicState());
+    }
 
     if (body.action === "toggle") {
       db.enabled = typeof body.enabled === "boolean" ? body.enabled : !db.enabled;
@@ -108,3 +121,4 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+

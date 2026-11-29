@@ -24,9 +24,15 @@ export interface ModuleAsset {
     | "followup"
     | "pc_skill"
     | "mcp_call"
+    | "note"
+    | "pdf"
+    | "notebooklm"
+    | "video"
+    | "email_declutter"
     | "report";
   title: string;
   detail: string;
+  url?: string;
 }
 
 export interface AutomationModule {
@@ -173,6 +179,7 @@ export interface ShardSource {
     | "webhook"
     | "whatsapp"
     | "folder"
+    | "agent"
     | "manual"
     | "sample";
   externalId?: string;
@@ -440,8 +447,18 @@ export interface AutopilotRunLog {
   createdAt: string;
 }
 
+export interface AutopilotActivityEntry {
+  id: string;
+  timestamp: string;
+  action: string;
+  outcome: "doing" | "done" | "skipped" | "blocked" | "waiting";
+  reason: string;
+}
+
 export interface AutopilotDatabase {
   enabled: boolean;
+  killSwitch?: boolean;
+  killSwitchAt?: string;
   pollIntervalSec: number;
   gmailQuery: string;
   webhookSecret: string;
@@ -449,10 +466,13 @@ export interface AutopilotDatabase {
   lastRunAt?: string;
   lastError?: string;
   logs: AutopilotRunLog[];
+  activityFeed?: AutopilotActivityEntry[];
 }
 
 export interface AutopilotPublicState {
   enabled: boolean;
+  killSwitch: boolean;
+  killSwitchAt?: string;
   pollIntervalSec: number;
   gmailQuery: string;
   webhookSecret: string;
@@ -461,6 +481,7 @@ export interface AutopilotPublicState {
   lastError?: string;
   isTicking: boolean;
   logs: AutopilotRunLog[];
+  activityFeed: AutopilotActivityEntry[];
   telegram: TelegramPublicState;
   bills: BillRecord[];
   followups: FollowupDraft[];

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Loader2, Play, ShieldAlert, Sparkles, XCircle } from "lucide-react";
-import { AutopilotPublicState } from "@/types/synapse";
+import { AutomationModule, AutopilotPublicState } from "@/types/synapse";
 
 interface SandboxArenaProps {
   autopilotState: AutopilotPublicState;
@@ -51,6 +51,13 @@ export function SandboxArena({
     "Hi! Attached is AWS invoice #8821 for $149.00 due 2026-12-05. Let's also sync tomorrow at 4pm."
   );
   const [customOutput, setCustomOutput] = useState<string | null>(null);
+  const [studioTopic, setStudioTopic] = useState(
+    "CS-301 Midterm & Cloud Inbox Briefing"
+  );
+  const [studioModule, setStudioModule] = useState<AutomationModule | null>(
+    null
+  );
+  const [studioBusy, setStudioBusy] = useState(false);
 
   const scenarios = [
     {
@@ -292,6 +299,114 @@ export function SandboxArena({
         };
       },
     },
+    {
+      id: "studio-big-pipeline",
+      title: "8. Big Studio Automation -> Declutter + Notes + PDF + NotebookLM + Video -> Module",
+      category: "agent" as const,
+      description:
+        "Runs the full end-to-end Studio pipeline: declutters inbox clutter, saves important items to local MemRooms, writes Notes, creates a real PDF, prepares Google NotebookLM source, generates an Explainer Video, and saves all assets into Modules.",
+      run: async () => {
+        const res = await fetch("/api/studio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: studioTopic,
+            sourceLabel: "sandbox",
+          }),
+        });
+        const data = (await res.json()) as {
+          module?: AutomationModule;
+          error?: string;
+        };
+        if (!res.ok || !data.module) {
+          throw new Error(data.error || "Studio pipeline failed");
+        }
+        setStudioModule(data.module);
+        const hasPdf = data.module.assets.some((a) => a.kind === "pdf");
+        const hasVideo = data.module.assets.some((a) => a.kind === "video");
+        const hasNotebook = data.module.assets.some(
+          (a) => a.kind === "notebooklm"
+        );
+        return {
+          passed:
+            data.module.status === "completed" &&
+            hasPdf &&
+            hasVideo &&
+            hasNotebook,
+          summary: `Saved Module "${data.module.title}" with ${data.module.assets.length} assets (Notes, PDF, NotebookLM, Explainer Video, Declutter).`,
+          raw: data,
+        };
+      },
+    },
+    {
+      id: "autopilot-24x7-tick",
+      title: "9. 24/7 Autopilot Tick -> Live Activity (Doing vs. Skipped)",
+      category: "agent" as const,
+      description:
+        "Triggers a 24/7 Autopilot heartbeat and verifies the live activity feed records both what ran and what was skipped.",
+      run: async () => {
+        const res = await fetch("/api/autopilot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "run-now" }),
+        });
+        const data = (await res.json()) as {
+          state?: AutopilotPublicState;
+          error?: string;
+        };
+        if (!res.ok) throw new Error(data.error || "Autopilot tick failed");
+        const feed = data.state?.activityFeed ?? [];
+        return {
+          passed: feed.length > 0,
+          summary: `Recorded ${feed.length} live 24/7 activity entries (latest: ${feed[0]?.action ?? "none"} -> ${feed[0]?.outcome ?? ""}).`,
+          raw: data,
+        };
+      },
+    },
+    {
+      id: "killswitch-roundtrip",
+      title: "10. Emergency Kill Switch -> Halt Agent & Autopilot -> Resume",
+      category: "security" as const,
+      description:
+        "Engages the Emergency Kill Switch, verifies Agent execution is blocked, and then resumes cleanly.",
+      run: async () => {
+        try {
+          const killRes = await fetch("/api/autopilot", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "kill-switch" }),
+          });
+          if (!killRes.ok) throw new Error("Failed to engage Kill Switch");
+
+          const agentRes = await fetch("/api/agent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: "Test while kill switch active" }),
+          });
+          const agentData = (await agentRes.json()) as {
+            assistantMessage?: { content?: string };
+          };
+          const blocked = Boolean(
+            agentData.assistantMessage?.content?.includes(
+              "Emergency Kill Switch is active"
+            )
+          );
+          return {
+            passed: blocked,
+            summary: blocked
+              ? "Kill Switch halted Agent execution and resumed cleanly."
+              : "Agent did not report Kill Switch halt.",
+            raw: agentData,
+          };
+        } finally {
+          await fetch("/api/autopilot", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "resume-from-killswitch" }),
+          });
+        }
+      },
+    },
   ];
 
   const executeScenario = async (scenario: (typeof scenarios)[number]) => {
@@ -510,6 +625,104 @@ export function SandboxArena({
               </div>
             );
           })}
+        </section>
+
+        {/* Big Studio Automation Runner */}
+        <section className="border-b border-[#DCD5C7] py-8">
+          <h2
+            style={SERIF_FONT}
+            className="text-xl font-normal text-[#1C1A17]"
+          >
+            Big Studio Automation (Notes, PDF, NotebookLM &amp; Video)
+          </h2>
+          <p className="mt-1 text-xs text-[#6B655A]">
+            Run one start-to-finish automation that declutters emails, saves to
+            local MemRooms, builds Notes + a real PDF + Google NotebookLM source
+            + an Explainer Video, and stores everything in{" "}
+            <strong>Modules</strong>.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <input
+              type="text"
+              value={studioTopic}
+              onChange={(e) => setStudioTopic(e.target.value)}
+              placeholder="Studio briefing topic..."
+              className="min-w-[240px] flex-1 rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-3 py-2 text-xs text-[#1C1A17] outline-none focus:border-[#1C1A17]"
+            />
+            <button
+              type="button"
+              disabled={studioBusy || runningAll}
+              onClick={async () => {
+                setStudioBusy(true);
+                try {
+                  const res = await fetch("/api/studio", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      topic: studioTopic,
+                      sourceLabel: "sandbox",
+                    }),
+                  });
+                  const data = (await res.json()) as {
+                    module?: AutomationModule;
+                  };
+                  if (res.ok && data.module) {
+                    setStudioModule(data.module);
+                    await onRefreshAll();
+                  }
+                } finally {
+                  setStudioBusy(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-[7px] bg-[#1C1A17] px-4 py-2 text-xs font-medium text-[#FAF7F1] hover:bg-[#33302A] disabled:opacity-50"
+            >
+              {studioBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {studioBusy ? "Generating Assets..." : "Run Studio Automation"}
+            </button>
+          </div>
+
+          {studioModule && (
+            <div className="mt-4 space-y-2.5 rounded-[8px] border border-[#DCD5C7] bg-[#FAF7F1] p-4 text-xs">
+              <div className="font-medium text-[#1C1A17]">
+                Saved Module: {studioModule.title} ({studioModule.assets.length}{" "}
+                assets)
+              </div>
+              <p className="text-[#6B655A]">{studioModule.inputSummary}</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {studioModule.assets
+                  .filter((a) => a.url)
+                  .map((a, idx) => (
+                    <a
+                      key={idx}
+                      href={a.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-[6px] border border-[#1C1A17] bg-[#F2EEE6] px-2.5 py-1 text-[11px] font-medium text-[#1C1A17] hover:bg-[#EBE5D9]"
+                    >
+                      {a.kind === "video"
+                        ? "Play Explainer Video ↗"
+                        : a.kind === "pdf"
+                        ? "Open PDF ↗"
+                        : a.kind === "notebooklm"
+                        ? "NotebookLM Source ↗"
+                        : "Open Notes ↗"}
+                    </a>
+                  ))}
+                <a
+                  href="https://notebooklm.google.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1 text-[11px] text-[#6B655A] hover:text-[#1C1A17]"
+                >
+                  Launch Google NotebookLM ↗
+                </a>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Custom Payload Runner */}

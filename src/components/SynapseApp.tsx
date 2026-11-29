@@ -447,6 +447,14 @@ export function SynapseApp({
         shardCount={db.shards.length}
         mcpCount={mcpServers.filter((s) => s.enabled).length}
         autopilotEnabled={autopilotState.enabled}
+        killSwitchActive={autopilotState.killSwitch}
+        onToggleKillSwitch={() =>
+          void handleAutopilotAction({
+            action: autopilotState.killSwitch
+              ? "resume-from-killswitch"
+              : "kill-switch",
+          })
+        }
         interConnected={interState.connected}
         gmailStatus={gmailStatus}
         config={config}

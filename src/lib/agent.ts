@@ -10,11 +10,13 @@ import {
   matchFallbackSkillIntent,
 } from "@/lib/inter";
 import { callLLMJson, callLLMText } from "@/lib/llm";
+import { isKillSwitchEngaged } from "@/lib/killswitch";
 import { executeMcpTool } from "@/lib/mcp";
 import { recordAutomationModule } from "@/lib/modules";
 import {
   buildLocalAgentReply,
   decomposePromptContexts,
+  distillEmailToMemRooms,
   searchMemRooms,
 } from "@/lib/memrooms";
 import { getInterDb, getMcpDb, getMemRoomsDb } from "@/lib/store";
@@ -52,6 +54,20 @@ export async function runSynapseAgent(
   history: { role: "user" | "assistant"; content: string }[] = [],
   options?: { skipModuleRecord?: boolean }
 ): Promise<{ reply: string; trace: MemRoomTrace }> {
+  if (await isKillSwitchEngaged()) {
+    return {
+      reply:
+        "🛑 **Emergency Kill Switch is active.** Agent execution is halted. Resume from the Website Kill Switch or send `/resume` on Telegram to continue.",
+      trace: {
+        decomposedContexts: [],
+        searchableTokens: [],
+        matchedRooms: [],
+        recalledShards: [],
+        providerUsed: "kill-switch",
+      },
+    };
+  }
+
   const [db, interDb, mcpDb, calStatus] = await Promise.all([
     getMemRoomsDb(),
     getInterDb(),
@@ -179,6 +195,10 @@ export async function runSynapseAgent(
     let anyLlmSuccess = false;
 
     for (let iter = 1; iter <= MAX_ITERATIONS; iter++) {
+      if (await isKillSwitchEngaged()) {
+        replyText = "🛑 Emergency Kill Switch engaged — stopped autonomous execution.";
+        break;
+      }
       const iterPrompt =
         observations.length > 0
           ? `${userPrompt}\n\nPrevious iteration tool/skill observations:\n${JSON.stringify(
@@ -439,6 +459,23 @@ export async function runSynapseAgent(
   };
 
   const finalReply = replyText ?? buildLocalAgentReply(prompt, trace);
+
+  // Save agent action results into local MemRooms so the user's private memory keeps growing
+  if (
+    !options?.skipModuleRecord &&
+    (dispatchedCommands.length > 0 ||
+      mcpCalls.length > 0 ||
+      calendarActions.length > 0)
+  ) {
+    await distillEmailToMemRooms({
+      channel: "agent",
+      externalId: `agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      from: "Synapse Agent",
+      subject: prompt.slice(0, 80),
+      body: finalReply.slice(0, 1800),
+      receivedAt: new Date().toISOString(),
+    }).catch(() => {});
+  }
 
   if (!options?.skipModuleRecord) {
     await recordAutomationModule({

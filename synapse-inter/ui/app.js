@@ -282,6 +282,9 @@ async function flushVoiceChunk(isFinal) {
       liveTranscript.textContent = accumulatedTranscript.join(" ");
     } else if (res.fullTranscript) {
       liveTranscript.textContent = res.fullTranscript;
+    } else if (isFinal) {
+      liveTranscript.textContent =
+        "No speech detected (check mic permission or speak closer to mic).";
     }
 
     if (isFinal && res.agentReply) {
@@ -330,6 +333,9 @@ async function startListening() {
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioCtx = new AudioContext();
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
     const source = audioCtx.createMediaStreamSource(mediaStream);
     processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
 

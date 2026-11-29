@@ -17,6 +17,21 @@
         "minWidth": 420,
         "minHeight": 560,
         "resizable": true
+      },
+      {
+        "label": "overlay",
+        "title": "Synapse Listening",
+        "url": "overlay.html",
+        "width": 264,
+        "height": 56,
+        "x": 24,
+        "y": 24,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {

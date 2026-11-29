@@ -7,6 +7,7 @@ import { fetchRecentGmailMessages } from "@/lib/gmail";
 import { enqueueInterCommand, isInterDeviceConnected } from "@/lib/inter";
 import { callLLMJson } from "@/lib/llm";
 import { executeMcpTool } from "@/lib/mcp";
+import { isKillSwitchEngaged } from "@/lib/killswitch";
 import { distillEmailToMemRooms } from "@/lib/memrooms";
 import { recordAutomationModule } from "@/lib/modules";
 import { adjustScheduleFromEvent } from "@/lib/schedule";
@@ -34,8 +35,10 @@ import {
   getTelegramBotStatus,
   pollTelegramUpdates,
   sendTelegramApprovalRequest,
+  sendTelegramEventStartNotice,
 } from "@/lib/telegram";
 import {
+  AutopilotActivityEntry,
   AutopilotPublicState,
   AutopilotRunLog,
   BillRecord,
@@ -237,7 +240,30 @@ export async function processIncomingEvent(input: {
   receivedAt?: string;
   skipModuleRecord?: boolean;
 }): Promise<AutopilotRunLog> {
+  if (await isKillSwitchEngaged()) {
+    return {
+      id: `auto-killed-${Date.now()}`,
+      triggerSource: input.triggerSource,
+      eventTitle: input.subject || "(Stopped)",
+      from: input.from,
+      distilledRooms: [],
+      distilledShardsCount: 0,
+      calendarActions: [],
+      mcpActions: [],
+      interActions: [],
+      summary: "Stopped: Emergency Kill Switch is engaged.",
+      status: "skipped",
+      createdAt: new Date().toISOString(),
+    };
+  }
+
   const receivedAt = input.receivedAt || new Date().toISOString();
+  if (!input.skipModuleRecord) {
+    void sendTelegramEventStartNotice({
+      title: input.subject || "Incoming Event",
+      source: input.triggerSource,
+    });
+  }
   const sanitized = sanitizeUntrustedContent(input.body);
   const cleanBody = sanitized.cleanText;
   const securityCheck = detectExfiltrationOrInjection({
@@ -679,10 +705,39 @@ export async function processIncomingEvent(input: {
   return log;
 }
 
+async function recordAutopilotActivity(
+  action: string,
+  outcome: AutopilotActivityEntry["outcome"],
+  reason: string
+): Promise<void> {
+  try {
+    const db = await getAutopilotDb();
+    const entry: AutopilotActivityEntry = {
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      action,
+      outcome,
+      reason,
+    };
+    db.activityFeed = [entry, ...(db.activityFeed ?? [])].slice(0, 40);
+    await saveAutopilotDb(db);
+  } catch {
+    // Non-fatal
+  }
+}
+
 export async function runAutopilotTick(): Promise<{
   processedCount: number;
   logs: AutopilotRunLog[];
 }> {
+  if (await isKillSwitchEngaged()) {
+    await recordAutopilotActivity(
+      "24/7 Agent Loop",
+      "blocked",
+      "Emergency Kill Switch is engaged — polling and autonomous actions are halted."
+    );
+    return { processedCount: 0, logs: [] };
+  }
   if (g.__synapseAutopilotTicking) {
     return { processedCount: 0, logs: [] };
   }
@@ -714,9 +769,11 @@ export async function runAutopilotTick(): Promise<{
             fullBody: true,
           });
 
+          let newEmailsCount = 0;
           for (const email of emails) {
             if (seen.has(email.id)) continue;
             seen.add(email.id);
+            newEmailsCount++;
             const log = await processIncomingEvent({
               triggerSource: "gmail",
               externalId: email.id,
@@ -728,12 +785,30 @@ export async function runAutopilotTick(): Promise<{
             });
             createdLogs.push(log);
           }
+          await recordAutopilotActivity(
+            "Gmail Inbox Watch",
+            newEmailsCount > 0 ? "done" : "waiting",
+            newEmailsCount > 0
+              ? `Processed ${newEmailsCount} new email(s) into local MemRooms & Modules.`
+              : `Checked ${emails.length} recent email(s); all already ingested into MemRooms.`
+          );
         } catch (err) {
           const cur = await getAutopilotDb();
           cur.lastError =
             err instanceof Error ? err.message : "Gmail autopoll error.";
           await saveAutopilotDb(cur);
+          await recordAutopilotActivity(
+            "Gmail Inbox Watch",
+            "blocked",
+            cur.lastError
+          );
         }
+      } else {
+        await recordAutopilotActivity(
+          "Gmail Inbox Watch",
+          "skipped",
+          "OAuth token lacks Gmail read scope."
+        );
       }
 
       // 2. Sync Google Calendar updates into MemRooms
@@ -743,6 +818,13 @@ export async function runAutopilotTick(): Promise<{
       if (hasCalScope && autopilotDb.rules.autoDistillToMemRooms) {
         try {
           const calSync = await syncCalendarToMemRooms(14);
+          await recordAutopilotActivity(
+            "Google Calendar Sync",
+            calSync.ingested > 0 ? "done" : "waiting",
+            calSync.ingested > 0
+              ? `Synced ${calSync.ingested} upcoming event(s) into local MemRooms.`
+              : "Calendar checked; no new events to distill."
+          );
           if (calSync.ingested > 0) {
             const cur = await getAutopilotDb();
             const calLog: AutopilotRunLog = {
@@ -767,7 +849,21 @@ export async function runAutopilotTick(): Promise<{
         } catch {
           // Non-fatal
         }
+      } else {
+        await recordAutopilotActivity(
+          "Google Calendar Sync",
+          "skipped",
+          !hasCalScope
+            ? "Calendar scope not granted."
+            : "autoDistillToMemRooms rule is disabled."
+        );
       }
+    } else {
+      await recordAutopilotActivity(
+        "Gmail & Calendar Watch",
+        "skipped",
+        "Google OAuth not connected — listening for Webhook, Telegram, and Sandbox triggers instead."
+      );
     }
 
     const latest = await getAutopilotDb();
@@ -777,13 +873,20 @@ export async function runAutopilotTick(): Promise<{
 
     // 3. Poll Telegram Approval Bot updates so button clicks & chat commands work on localhost without ngrok
     try {
-      await pollTelegramUpdates(async (tgInput) => {
+      const tgPolled = await pollTelegramUpdates(async (tgInput) => {
         const { handleTelegramAutonomousMessage } = await import(
           "@/lib/telegram-agent"
         );
         const res = await handleTelegramAutonomousMessage(tgInput);
         return res.replyText;
       });
+      await recordAutopilotActivity(
+        "Telegram Bot Listener",
+        tgPolled.processed > 0 ? "done" : "waiting",
+        tgPolled.processed > 0
+          ? `Handled ${tgPolled.processed} Telegram command(s)/approval(s).`
+          : "Telegram poller active; no new messages."
+      );
     } catch {
       // Non-fatal
     }
@@ -832,7 +935,9 @@ export async function getAutopilotPublicState(): Promise<AutopilotPublicState> {
   ]);
   return {
     ...db,
+    killSwitch: Boolean(db.killSwitch),
     isTicking: Boolean(g.__synapseAutopilotTicking),
+    activityFeed: db.activityFeed ?? [],
     telegram,
     bills,
     followups,

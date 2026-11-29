@@ -247,15 +247,43 @@ export function ModulesPanel() {
                     {selected.assets.map((a, idx) => (
                       <div
                         key={idx}
-                        className="rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs"
+                        className="flex flex-wrap items-start justify-between gap-3 rounded-[6px] border border-[#DCD5C7] bg-[#F2EEE6] px-3 py-2 text-xs"
                       >
-                        <div className="font-medium text-[#1C1A17]">
-                          {a.title}{" "}
-                          <span className="font-normal text-[#6B655A]">
-                            ({a.kind})
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-[#1C1A17]">
+                            {a.title}{" "}
+                            <span className="font-normal text-[#6B655A]">
+                              ({a.kind})
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[#6B655A]">{a.detail}</div>
                         </div>
-                        <div className="mt-0.5 text-[#6B655A]">{a.detail}</div>
+                        {a.url && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <a
+                              href={a.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="rounded-[6px] border border-[#1C1A17] bg-[#1C1A17] px-2.5 py-1 text-[11px] font-medium text-[#FAF7F1] hover:bg-[#33302A]"
+                            >
+                              {a.kind === "video"
+                                ? "Play Video"
+                                : a.kind === "pdf"
+                                ? "Open PDF"
+                                : "Open File"}
+                            </a>
+                            {a.kind === "notebooklm" && (
+                              <a
+                                href="https://notebooklm.google.com/"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded-[6px] border border-[#DCD5C7] bg-[#FAF7F1] px-2.5 py-1 text-[11px] font-medium text-[#1C1A17] hover:border-[#1C1A17]"
+                              >
+                                NotebookLM ↗
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

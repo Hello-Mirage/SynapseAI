@@ -196,15 +196,16 @@ fn set_enabled_skills(
 }
 
 fn sync_listening_overlay(app: &AppHandle, show: bool) {
-    if !show {
-        if let Some(win) = app.get_webview_window("overlay") {
+    if let Some(win) = app.get_webview_window("overlay") {
+        if show {
+            let _ = win.show();
+        } else {
             let _ = win.hide();
         }
         return;
     }
 
-    if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.show();
+    if !show {
         return;
     }
 
@@ -230,7 +231,7 @@ fn sync_listening_overlay(app: &AppHandle, show: bool) {
 #[tauri::command]
 fn stop_from_overlay(app: AppHandle) {
     sync_listening_overlay(&app, false);
-    let _ = app.emit("inter://stop-listener", ());
+    let _ = app.emit_to("main", "inter://stop-listener", ());
 }
 
 #[tauri::command]
