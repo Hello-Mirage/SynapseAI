@@ -147,6 +147,45 @@ describe("Gmail top-50 title-only sync & Google AI Studio key", () => {
     expect(page.emails[0].subject).toBe("Follow-up Roadmap");
   });
 
+  it("reads full sanitized email body when fullBody is enabled for new Autopilot emails", async () => {
+    let detailUrl = "";
+    const plainBase64 = Buffer.from("Hi! Please confirm Q4 invoice #4821 tomorrow at 3pm.", "utf8")
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/users/me/messages?")) {
+        return new Response(JSON.stringify({ messages: [{ id: "m-full-1" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      detailUrl = url;
+      return new Response(
+        JSON.stringify({
+          id: "m-full-1",
+          payload: {
+            headers: [
+              { name: "From", value: "Sarah <sarah@acme.io>" },
+              { name: "Subject", value: "Q4 Invoice Follow-up" },
+              { name: "Date", value: "2026-11-29T10:00:00Z" },
+            ],
+            mimeType: "text/plain",
+            body: { data: plainBase64 },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const emails = await fetchRecentGmailMessages({ fullBody: true });
+    expect(detailUrl).toContain("format=full");
+    expect(emails[0].body).toContain("Q4 invoice #4821 tomorrow at 3pm.");
+  });
+
   it("calls Google AI Studio Gemini endpoint with configured geminiApiKey", async () => {
     let calledEndpoint = "";
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {

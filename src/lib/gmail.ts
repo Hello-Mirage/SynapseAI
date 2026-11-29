@@ -3,22 +3,55 @@ import {
   getSynapseConfig,
   saveGmailTokens,
 } from "@/lib/store";
+import { sanitizeUntrustedContent } from "@/lib/security";
 import { GmailTokens } from "@/types/synapse";
 
 export interface FetchedEmail {
   id: string;
   from: string;
+  replyTo?: string;
   subject: string;
   receivedAt: string;
   body: string;
 }
 
+interface GmailPart {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailPart[];
+}
+
 interface GmailMessagePayload {
   id: string;
   internalDate?: string;
-  payload?: {
+  snippet?: string;
+  payload?: GmailPart & {
     headers?: { name?: string; value?: string }[];
   };
+}
+
+function decodeGmailBase64Url(data: string): string {
+  const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
+  return Buffer.from(normalized, "base64").toString("utf8");
+}
+
+function extractBodyFromPart(part?: GmailPart): { plain: string; html: string } {
+  if (!part) return { plain: "", html: "" };
+  let plain = "";
+  let html = "";
+  if (part.mimeType === "text/plain" && part.body?.data) {
+    plain += decodeGmailBase64Url(part.body.data) + "\n";
+  } else if (part.mimeType === "text/html" && part.body?.data) {
+    html += decodeGmailBase64Url(part.body.data) + "\n";
+  }
+  if (Array.isArray(part.parts)) {
+    for (const child of part.parts) {
+      const res = extractBodyFromPart(child);
+      if (res.plain) plain += res.plain;
+      if (res.html) html += res.html;
+    }
+  }
+  return { plain, html };
 }
 
 export type GoogleScopeMode = "gmail" | "calendar" | "all";
@@ -203,10 +236,12 @@ export async function fetchGmailMessagesPage(options?: {
   query?: string;
   allowMore?: boolean;
   pageToken?: string;
+  fullBody?: boolean;
 }): Promise<GmailFetchPageResult> {
   const tokens = await getValidGoogleAccessToken();
   const cap = options?.allowMore ? 200 : 50;
   const maxResults = Math.min(Math.max(options?.maxResults ?? 50, 1), cap);
+  const readFull = Boolean(options?.fullBody);
 
   const listParams = new URLSearchParams({
     maxResults: String(maxResults),
@@ -235,7 +270,7 @@ export async function fetchGmailMessagesPage(options?: {
     nextPageToken?: string;
   };
 
-  // Only read titles/headers (never full message bodies), capped at 50 by default or 200 when allowMore=true
+  // Bulk inbox defaults to metadata-only titles; new-email Autopilot passes fullBody=true
   const ids = (listData.messages ?? []).slice(0, cap).map((m) => m.id);
   const emails: FetchedEmail[] = [];
 
@@ -243,10 +278,13 @@ export async function fetchGmailMessagesPage(options?: {
     const batch = ids.slice(i, i + 10);
     const results = await Promise.all(
       batch.map(async (id): Promise<FetchedEmail | null> => {
+        const formatQuery = readFull
+          ? "format=full"
+          : "format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date";
         const msgRes = await fetch(
           `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
             id
-          )}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
+          )}?${formatQuery}`,
           {
             headers: { Authorization: `Bearer ${tokens.accessToken}` },
           }
@@ -260,6 +298,7 @@ export async function fetchGmailMessagesPage(options?: {
           "";
 
         const from = getHeader("From") || "Unknown Sender";
+        const replyTo = getHeader("Reply-To") || undefined;
         const subject = getHeader("Subject") || "(No Subject)";
         const rawDate = getHeader("Date");
         const receivedAt = rawDate
@@ -268,15 +307,26 @@ export async function fetchGmailMessagesPage(options?: {
           ? new Date(Number(msg.internalDate)).toISOString()
           : new Date().toISOString();
 
+        let bodyText = subject;
+        if (readFull) {
+          const extracted = extractBodyFromPart(msg.payload);
+          const raw =
+            extracted.plain.trim() ||
+            extracted.html.trim() ||
+            msg.snippet ||
+            subject;
+          bodyText = sanitizeUntrustedContent(raw).cleanText || subject;
+        }
+
         return {
           id: msg.id,
           from,
+          replyTo,
           subject,
           receivedAt: Number.isNaN(Date.parse(receivedAt))
             ? new Date().toISOString()
             : receivedAt,
-          // Title-only ingestion: never read or forward full email body content
-          body: subject,
+          body: bodyText,
         };
       })
     );
@@ -301,6 +351,7 @@ export async function fetchRecentGmailMessages(options?: {
   maxResults?: number;
   query?: string;
   allowMore?: boolean;
+  fullBody?: boolean;
 }): Promise<FetchedEmail[]> {
   const page = await fetchGmailMessagesPage(options);
   return page.emails;

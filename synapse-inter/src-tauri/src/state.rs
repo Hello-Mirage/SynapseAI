@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -20,6 +20,8 @@ pub struct PersistedConfig {
     pub device_name: String,
     pub hotkey: String,
     pub enabled_skills: Vec<String>,
+    #[serde(default)]
+    pub watched_folders: Vec<String>,
 }
 
 impl Default for PersistedConfig {
@@ -40,6 +42,7 @@ impl Default for PersistedConfig {
                 "clipboard_write".to_string(),
                 "run_shell".to_string(),
             ],
+            watched_folders: Vec::new(),
         }
     }
 }
@@ -52,6 +55,7 @@ pub struct PublicStatus {
     pub device_name: String,
     pub hotkey: String,
     pub enabled_skills: Vec<String>,
+    pub watched_folders: Vec<String>,
     pub listening: bool,
     pub logs: Vec<ActivityLog>,
 }
@@ -62,6 +66,7 @@ pub struct InterRuntime {
     pub listening: bool,
     pub config_path: PathBuf,
     pub logs: VecDeque<ActivityLog>,
+    pub seen_files: HashMap<String, u64>,
 }
 
 impl InterRuntime {
@@ -78,6 +83,7 @@ impl InterRuntime {
             listening: false,
             config_path,
             logs: VecDeque::with_capacity(60),
+            seen_files: HashMap::new(),
         }
     }
 
@@ -109,6 +115,7 @@ impl InterRuntime {
             device_name: self.config.device_name.clone(),
             hotkey: self.config.hotkey.clone(),
             enabled_skills: self.config.enabled_skills.clone(),
+            watched_folders: self.config.watched_folders.clone(),
             listening: self.listening,
             logs: self.logs.iter().cloned().collect(),
         }
@@ -165,5 +172,19 @@ mod tests {
         assert!(reloaded.connected);
         assert_eq!(reloaded.config.device_name, "Hackathon-PC");
         assert!(reloaded.public_status().connected);
+    }
+
+    #[test]
+    fn watched_folders_persist_across_reload() {
+        let tmp = std::env::temp_dir().join("synapse_inter_test_folders.json");
+        let _ = fs::remove_file(&tmp);
+        let mut runtime = InterRuntime::load(tmp.clone());
+        runtime.config.watched_folders.push("C:\\Users\\Test\\Notes".to_string());
+        runtime.save();
+
+        let reloaded = InterRuntime::load(tmp.clone());
+        let _ = fs::remove_file(&tmp);
+        assert_eq!(reloaded.config.watched_folders, vec!["C:\\Users\\Test\\Notes"]);
+        assert_eq!(reloaded.public_status().watched_folders, vec!["C:\\Users\\Test\\Notes"]);
     }
 }

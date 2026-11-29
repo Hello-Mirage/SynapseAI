@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server";
-import { processIncomingEvent } from "@/lib/autopilot";
+import { handleTelegramAutonomousMessage } from "@/lib/telegram-agent";
 import { handleTelegramUpdate, TelegramUpdate } from "@/lib/telegram";
 
 export async function POST(req: Request) {
   try {
     const update = (await req.json()) as TelegramUpdate;
     const result = await handleTelegramUpdate(update, async (tgInput) => {
-      const log = await processIncomingEvent({
-        triggerSource: "webhook",
-        externalId: tgInput.externalId,
-        from: tgInput.from,
-        subject: tgInput.subject,
-        body: tgInput.body,
-      });
-      return log.summary;
+      const res = await handleTelegramAutonomousMessage(tgInput);
+      return res.replyText;
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {

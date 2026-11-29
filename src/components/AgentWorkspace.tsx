@@ -141,11 +141,8 @@ function TraceInspector({ trace }: { trace: MemRoomTrace }) {
 
 export function AgentWorkspace({
   thread,
-  roomCount,
-  shardCount,
   onSendMessage,
   isSending,
-  onOpenMemRooms,
 }: AgentWorkspaceProps) {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -178,10 +175,6 @@ export function AgentWorkspace({
       <header className="border-b border-line px-6 py-5 sm:px-8">
         <div className="mx-auto flex max-w-2xl flex-wrap items-baseline justify-between gap-4">
           <h1 className="font-serif text-xl text-ink">{thread.title}</h1>
-
-          <button type="button" onClick={onOpenMemRooms} className="btn-quiet">
-            {roomCount} rooms · {shardCount} notes
-          </button>
         </div>
       </header>
 

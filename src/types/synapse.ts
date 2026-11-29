@@ -1,10 +1,40 @@
 export type ActiveView =
   | "agent"
   | "autopilot"
+  | "schedule"
   | "memrooms"
   | "inter"
   | "connectors"
+  | "sandbox"
   | "settings";
+
+export type ScheduleBlockKind =
+  | "class"
+  | "study"
+  | "exam"
+  | "assignment"
+  | "personal";
+
+export interface ScheduleBlock {
+  id: string;
+  title: string;
+  day: string;
+  startTime: string;
+  endTime: string;
+  kind: ScheduleBlockKind;
+  location?: string;
+  notes?: string;
+  completed?: boolean;
+  autoAdjusted?: boolean;
+  externalId?: string;
+  updatedAt: string;
+}
+
+export interface ScheduleDatabase {
+  blocks: ScheduleBlock[];
+  lastAdjustedReason?: string;
+  updatedAt: string;
+}
 
 export type InterSkillName =
   | "system_info"
@@ -102,7 +132,15 @@ export interface PublicSynapseConfig {
 }
 
 export interface ShardSource {
-  channel: "gmail" | "calendar" | "mcp" | "webhook" | "manual" | "sample";
+  channel:
+    | "gmail"
+    | "calendar"
+    | "mcp"
+    | "webhook"
+    | "whatsapp"
+    | "folder"
+    | "manual"
+    | "sample";
   externalId?: string;
   from?: string;
   subject?: string;

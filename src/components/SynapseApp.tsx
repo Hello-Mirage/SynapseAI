@@ -21,6 +21,8 @@ import { AutopilotPanel } from "./AutopilotPanel";
 import { ConnectorsPanel } from "./ConnectorsPanel";
 import { InterPanel } from "./InterPanel";
 import { MemRoomsExplorer } from "./MemRoomsExplorer";
+import { SandboxArena } from "./SandboxArena";
+import { SchedulePanel } from "./SchedulePanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { Sidebar } from "./Sidebar";
 
@@ -459,6 +461,8 @@ export function SynapseApp({
             />
           )}
 
+          {activeView === "schedule" && <SchedulePanel />}
+
           {activeView === "memrooms" && (
             <MemRoomsExplorer
               db={db}
@@ -491,6 +495,15 @@ export function SynapseApp({
               onSaveGoogleClient={handleSaveConfig}
               onRefreshStatus={refreshAll}
               onMcpAction={handleMcpAction}
+            />
+          )}
+
+          {activeView === "sandbox" && (
+            <SandboxArena
+              autopilotState={autopilotState}
+              roomCount={db.rooms.length}
+              shardCount={db.shards.length}
+              onRefreshAll={refreshAll}
             />
           )}
 

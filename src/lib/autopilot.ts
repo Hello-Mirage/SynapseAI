@@ -8,6 +8,7 @@ import { enqueueInterCommand, isInterDeviceConnected } from "@/lib/inter";
 import { callLLMJson } from "@/lib/llm";
 import { executeMcpTool } from "@/lib/mcp";
 import { distillEmailToMemRooms } from "@/lib/memrooms";
+import { adjustScheduleFromEvent } from "@/lib/schedule";
 import {
   detectExfiltrationOrInjection,
   redactSecrets,
@@ -28,6 +29,7 @@ import {
   saveFollowupsDb,
 } from "@/lib/store";
 import {
+  ensureTelegramPoller,
   getTelegramBotStatus,
   pollTelegramUpdates,
   sendTelegramApprovalRequest,
@@ -569,6 +571,21 @@ export async function processIncomingEvent(input: {
     }
   }
 
+  // Adaptive Student Timetable adjustment (class tests, lectures, assignments)
+  try {
+    const sched = await adjustScheduleFromEvent({
+      externalId: input.externalId,
+      from: input.from,
+      subject: input.subject,
+      body: cleanBody,
+    });
+    if (sched.adjusted && sched.reason) {
+      extraSummaries.push(sched.reason);
+    }
+  } catch {
+    // Non-fatal
+  }
+
   const summary =
     planned?.summary ||
     `Distilled into ${distilledRooms.length} MemRoom(s)${calendarActions.length > 0
@@ -629,8 +646,9 @@ export async function runAutopilotTick(): Promise<{
       if (hasGmailScope) {
         try {
           const emails = await fetchRecentGmailMessages({
-            maxResults: 10,
+            maxResults: 20,
             query: autopilotDb.gmailQuery,
+            fullBody: true,
           });
 
           for (const email of emails) {
@@ -640,6 +658,7 @@ export async function runAutopilotTick(): Promise<{
               triggerSource: "gmail",
               externalId: email.id,
               from: email.from,
+              replyTo: email.replyTo,
               subject: email.subject,
               body: email.body,
               receivedAt: email.receivedAt,
@@ -693,17 +712,14 @@ export async function runAutopilotTick(): Promise<{
     latest.lastError = undefined;
     await saveAutopilotDb(latest);
 
-    // 3. Poll Telegram Approval Bot updates so button clicks work on localhost without ngrok
+    // 3. Poll Telegram Approval Bot updates so button clicks & chat commands work on localhost without ngrok
     try {
       await pollTelegramUpdates(async (tgInput) => {
-        const log = await processIncomingEvent({
-          triggerSource: "webhook",
-          externalId: tgInput.externalId,
-          from: tgInput.from,
-          subject: tgInput.subject,
-          body: tgInput.body,
-        });
-        return log.summary;
+        const { handleTelegramAutonomousMessage } = await import(
+          "@/lib/telegram-agent"
+        );
+        const res = await handleTelegramAutonomousMessage(tgInput);
+        return res.replyText;
       });
     } catch {
       // Non-fatal
@@ -720,6 +736,14 @@ export async function syncAutopilotScheduler(): Promise<void> {
     clearInterval(g.__synapseAutopilotTimer);
     g.__synapseAutopilotTimer = undefined;
   }
+
+  await ensureTelegramPoller(async (tgInput) => {
+    const { handleTelegramAutonomousMessage } = await import(
+      "@/lib/telegram-agent"
+    );
+    const res = await handleTelegramAutonomousMessage(tgInput);
+    return res.replyText;
+  });
 
   const db = await getAutopilotDb();
   if (!db.enabled) return;

@@ -207,17 +207,18 @@ export function LandingPage() {
       <section className="mx-auto max-w-5xl px-6 pb-16 pt-16 sm:pt-24">
         <div className="max-w-2xl">
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-quiet">
-            Autonomous Agent · MemRooms · MCP · Desktop
+            Built for Students · Complete Life Management · Autonomous OS
           </p>
           <h1 className="mt-4 font-serif text-4xl leading-[1.08] tracking-tight text-ink sm:text-6xl">
-            It does everything autonomously — mail, memory, calendar, and your
-            PC.
+            Student life management that runs itself — timetable, memory, mail,
+            and your PC.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-quiet">
-            Synapse runs on its own in the background. When an email, webhook,
-            or voice command arrives, it autonomously dissects context into
-            MemRooms, schedules meetings onto Google Calendar, updates MCP
-            tools, and executes actions on your desktop.
+            Built specifically for students as a complete life management tool.
+            When a class test, email, WhatsApp message, or study note arrives,
+            Synapse remembers it in MemRooms, builds and auto-adjusts your
+            timetable, manages bills and email follow-ups with Telegram
+            approval, and executes tasks on your desktop autonomously.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Link href="/workspace" className="btn">

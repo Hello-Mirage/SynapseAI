@@ -105,4 +105,46 @@ describe("POST /api/autopilot/webhook", () => {
     expect(res.status).toBe(200);
     expect(mockProcessIncomingEvent).toHaveBeenCalledTimes(1);
   });
+
+  it("normalizes full Meta WhatsApp Cloud API & Mautrix WhatsApp message payloads", async () => {
+    const req = new NextRequest("http://localhost:3000/api/autopilot/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer whsec_valid_secret",
+      },
+      body: JSON.stringify({
+        entry: [
+          {
+            changes: [
+              {
+                value: {
+                  contacts: [{ profile: { name: "Alex" }, wa_id: "15550101234" }],
+                  messages: [
+                    {
+                      id: "wamid-99",
+                      from: "15550101234",
+                      timestamp: "1764390000",
+                      text: { body: "Hey, let's meet tomorrow at 5pm about the AWS bill." },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockProcessIncomingEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        triggerSource: "webhook",
+        externalId: "wa-wamid-99",
+        from: "whatsapp:Alex (15550101234)",
+        subject: "WhatsApp · Alex",
+        body: "Hey, let's meet tomorrow at 5pm about the AWS bill.",
+      })
+    );
+  });
 });

@@ -275,11 +275,218 @@ async fn send_voice_chunk(
     Ok(parsed)
 }
 
+#[tauri::command]
+fn add_watched_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<PublicStatus, String> {
+    let clean = path.trim().to_string();
+    if clean.is_empty() {
+        return Err("Folder path cannot be empty.".to_string());
+    }
+    let meta = std::fs::metadata(&clean)
+        .map_err(|e| format!("Cannot access folder '{}': {}", clean, e))?;
+    if !meta.is_dir() {
+        return Err(format!("'{}' is not a directory.", clean));
+    }
+
+    let mut guard = state.0.lock().unwrap();
+    if !guard.config.watched_folders.iter().any(|f| f.eq_ignore_ascii_case(&clean)) {
+        guard.config.watched_folders.push(clean.clone());
+        guard.push_log("folder", format!("Watching folder: {}", clean));
+        guard.save();
+    }
+    let status = guard.public_status();
+    drop(guard);
+
+    let _ = app.emit("inter://status-changed", &status);
+    Ok(status)
+}
+
+#[tauri::command]
+fn remove_watched_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> PublicStatus {
+    let clean = path.trim().to_string();
+    let mut guard = state.0.lock().unwrap();
+    guard.config.watched_folders.retain(|f| f != &clean);
+    guard.push_log("folder", format!("Stopped watching folder: {}", clean));
+    guard.save();
+    let status = guard.public_status();
+    drop(guard);
+
+    let _ = app.emit("inter://status-changed", &status);
+    status
+}
+
+fn is_supported_watched_file(path: &std::path::Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "txt" | "md" | "csv" | "json" | "eml" | "html" | "htm" | "log" | "ts" | "tsx" | "js" | "py" | "rs"
+    )
+}
+
+fn collect_folder_files_recursive(
+    root: &str,
+    dir: &std::path::Path,
+    depth: usize,
+    seen: &mut std::collections::HashMap<String, u64>,
+    out: &mut Vec<Value>,
+) {
+    if depth > 4 || out.len() >= 25 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if out.len() >= 25 {
+            break;
+        }
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.')
+            || matches!(name.as_str(), "node_modules" | "target" | "dist" | "build")
+        {
+            continue;
+        }
+        if path.is_dir() {
+            collect_folder_files_recursive(root, &path, depth + 1, seen, out);
+            continue;
+        }
+        if !path.is_file() || !is_supported_watched_file(&path) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if meta.len() == 0 || meta.len() > 65_536 {
+            continue;
+        }
+        let mod_secs = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let key = path.to_string_lossy().to_string();
+        if seen.get(&key).copied() == Some(mod_secs) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let content = String::from_utf8_lossy(&bytes).to_string();
+        if content.trim().is_empty() {
+            continue;
+        }
+        seen.insert(key.clone(), mod_secs);
+        out.push(json!({
+            "folder": root,
+            "fileName": name,
+            "filePath": key,
+            "content": content,
+            "hash": mod_secs.to_string(),
+        }));
+    }
+}
+
+async fn scan_watched_folders_inner(app: &AppHandle) -> Result<usize, String> {
+    let (base, token, folders, mut seen_snapshot) = {
+        let state = app.state::<AppState>();
+        let guard = state.0.lock().unwrap();
+        if !guard.connected || guard.config.device_token.is_none() {
+            return Ok(0);
+        }
+        (
+            guard.config.server_url.clone(),
+            guard.config.device_token.clone().unwrap_or_default(),
+            guard.config.watched_folders.clone(),
+            guard.seen_files.clone(),
+        )
+    };
+
+    if folders.is_empty() {
+        return Ok(0);
+    }
+
+    let payload_files = tokio::task::spawn_blocking(move || {
+        let mut files = Vec::new();
+        for folder in &folders {
+            collect_folder_files_recursive(
+                folder,
+                std::path::Path::new(folder),
+                0,
+                &mut seen_snapshot,
+                &mut files,
+            );
+        }
+        (files, seen_snapshot)
+    })
+    .await
+    .map_err(|e| format!("Scan panic: {}", e))?;
+
+    let (files, next_seen) = payload_files;
+    if files.is_empty() {
+        return Ok(0);
+    }
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .post(format!("{}/api/inter/files", base))
+        .bearer_auth(&token)
+        .json(&json!({ "files": files }))
+        .send()
+        .await
+        .map_err(|e| format!("Folder sync failed: {}", e))?;
+
+    if !resp.status().is_success() {
+        let err = resp.text().await.unwrap_or_default();
+        return Err(format!("Folder sync error: {}", err));
+    }
+
+    let res_json: Value = resp.json().await.unwrap_or_default();
+    let ingested = res_json.get("ingested").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+
+    {
+        let state = app.state::<AppState>();
+        let mut guard = state.0.lock().unwrap();
+        guard.seen_files = next_seen;
+        if ingested > 0 {
+            guard.push_log(
+                "folder",
+                format!("Synced {} new/updated file(s) into MemRooms.", ingested),
+            );
+            let status = guard.public_status();
+            drop(guard);
+            let _ = app.emit("inter://status-changed", &status);
+        }
+    }
+
+    Ok(ingested)
+}
+
+#[tauri::command]
+async fn scan_watched_folders(app: AppHandle) -> Result<usize, String> {
+    scan_watched_folders_inner(&app).await
+}
+
 fn spawn_command_poller(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let client = reqwest::Client::new();
+        let mut tick_count: u64 = 0;
         loop {
             tokio::time::sleep(Duration::from_millis(1600)).await;
+            tick_count += 1;
+            if tick_count % 12 == 1 {
+                let _ = scan_watched_folders_inner(&app).await;
+            }
 
             let maybe_conn = {
                 let state = app.state::<AppState>();
@@ -531,6 +738,9 @@ pub fn run() {
             set_enabled_skills,
             set_listening_state,
             send_voice_chunk,
+            add_watched_folder,
+            remove_watched_folder,
+            scan_watched_folders,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Synapse Inter");

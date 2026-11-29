@@ -76,6 +76,8 @@ vi.mock("@/lib/store", () => ({
   saveBillsDb: vi.fn(async (next: BillRecord[]) => {
     mockBills = next;
   }),
+  getScheduleDb: vi.fn(async () => ({ blocks: [], updatedAt: "" })),
+  saveScheduleDb: vi.fn(async () => {}),
   getFollowupsDb: vi.fn(async () => mockFollowups),
   saveFollowupsDb: vi.fn(async (next: FollowupDraft[]) => {
     mockFollowups = next;

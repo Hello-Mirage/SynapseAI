@@ -156,6 +156,16 @@ export async function resolveApprovalAction(input: {
 }): Promise<{ ok: boolean; message: string }> {
   const now = new Date().toISOString();
 
+  if (input.id === "test-preview") {
+    return {
+      ok: true,
+      message:
+        input.action === "approve"
+          ? "Test approval confirmed! Ready for real bills & follow-ups."
+          : "Test approval dismissed.",
+    };
+  }
+
   if (input.kind === "bill") {
     const bills = await getBillsDb();
     const idx = bills.findIndex((b) => b.id === input.id);
@@ -358,4 +368,40 @@ export async function pollTelegramUpdates(
   });
 
   return { processed, chatId: refreshed.chatId };
+}
+
+const tgGlobal = globalThis as typeof globalThis & {
+  __synapseTelegramTimer?: ReturnType<typeof setInterval>;
+  __synapseTelegramPolling?: boolean;
+};
+
+/** Keep a lightweight 2.5s poller running while Telegram is configured so inline buttons answer promptly on localhost. */
+export async function ensureTelegramPoller(
+  onIncomingText?: (input: {
+    externalId: string;
+    from: string;
+    subject: string;
+    body: string;
+  }) => Promise<string>
+): Promise<void> {
+  const cfg = await getTelegramConfig();
+  if (!cfg.botToken || !cfg.chatId) {
+    if (tgGlobal.__synapseTelegramTimer) {
+      clearInterval(tgGlobal.__synapseTelegramTimer);
+      tgGlobal.__synapseTelegramTimer = undefined;
+    }
+    return;
+  }
+
+  if (tgGlobal.__synapseTelegramTimer) return;
+
+  tgGlobal.__synapseTelegramTimer = setInterval(() => {
+    if (tgGlobal.__synapseTelegramPolling) return;
+    tgGlobal.__synapseTelegramPolling = true;
+    void pollTelegramUpdates(onIncomingText)
+      .catch(() => {})
+      .finally(() => {
+        tgGlobal.__synapseTelegramPolling = false;
+      });
+  }, 2500);
 }

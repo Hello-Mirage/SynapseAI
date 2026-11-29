@@ -59,6 +59,8 @@ vi.mock("@/lib/store", () => ({
   saveBillsDb: vi.fn(async () => {}),
   getFollowupsDb: vi.fn(async () => []),
   saveFollowupsDb: vi.fn(async () => {}),
+  getScheduleDb: vi.fn(async () => ({ blocks: [], updatedAt: "" })),
+  saveScheduleDb: vi.fn(async () => {}),
   getTelegramConfig: vi.fn(async () => ({
     botToken: "",
     chatId: "",

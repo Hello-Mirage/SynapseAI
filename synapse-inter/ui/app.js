@@ -32,6 +32,11 @@ const hotkeyMsg = document.getElementById("hotkey-msg");
 
 const skillsGrid = document.getElementById("skills-grid");
 const logsList = document.getElementById("logs-list");
+const folderInput = document.getElementById("folder-input");
+const addFolderBtn = document.getElementById("add-folder-btn");
+const scanFoldersBtn = document.getElementById("scan-folders-btn");
+const folderMsg = document.getElementById("folder-msg");
+const foldersList = document.getElementById("folders-list");
 
 const listenerCard = document.getElementById("listener-card");
 const openListenerBtn = document.getElementById("open-listener-btn");
@@ -108,6 +113,38 @@ function renderStatus(status) {
     label.appendChild(cb);
     label.appendChild(span);
     skillsGrid.appendChild(label);
+  }
+
+  if (foldersList) {
+    foldersList.innerHTML = "";
+    const folders = status.watchedFolders || [];
+    if (folders.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "muted small";
+      empty.textContent = "No watched folders added yet.";
+      foldersList.appendChild(empty);
+    } else {
+      for (const folderPath of folders) {
+        const row = document.createElement("div");
+        row.className = "folder-item";
+        const pathSpan = document.createElement("span");
+        pathSpan.className = "folder-path";
+        pathSpan.textContent = folderPath;
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn btn-outline";
+        removeBtn.textContent = "Remove";
+        removeBtn.addEventListener("click", async () => {
+          const updated = await invoke("remove_watched_folder", {
+            path: folderPath,
+          });
+          renderStatus(updated);
+        });
+        row.appendChild(pathSpan);
+        row.appendChild(removeBtn);
+        foldersList.appendChild(row);
+      }
+    }
   }
 
   logsList.innerHTML = "";
@@ -458,6 +495,36 @@ saveHotkeyBtn.addEventListener("click", async () => {
     hotkeyMsg.textContent = String(err);
   }
 });
+
+if (addFolderBtn) {
+  addFolderBtn.addEventListener("click", async () => {
+    if (folderMsg) folderMsg.textContent = "";
+    try {
+      const status = await invoke("add_watched_folder", {
+        path: folderInput.value,
+      });
+      folderInput.value = "";
+      renderStatus(status);
+      if (folderMsg) folderMsg.textContent = "Folder added and queued for MemRooms sync.";
+    } catch (err) {
+      if (folderMsg) folderMsg.textContent = String(err);
+    }
+  });
+}
+
+if (scanFoldersBtn) {
+  scanFoldersBtn.addEventListener("click", async () => {
+    if (folderMsg) folderMsg.textContent = "Scanning watched folders...";
+    try {
+      const count = await invoke("scan_watched_folders");
+      if (folderMsg) {
+        folderMsg.textContent = `Synced ${count} new or updated file(s) into MemRooms.`;
+      }
+    } catch (err) {
+      if (folderMsg) folderMsg.textContent = String(err);
+    }
+  });
+}
 
 listen("inter://status-changed", (event) => {
   renderStatus(event.payload);

@@ -13,6 +13,7 @@ import {
   McpServerConfig,
   MemRoomsDatabase,
   PublicSynapseConfig,
+  ScheduleDatabase,
   SynapseConfig,
   TelegramBotConfig,
   TelegramPublicState,
@@ -29,6 +30,7 @@ const AUTOPILOT_FILE = path.join(DATA_DIR, "autopilot.json");
 const BILLS_FILE = path.join(DATA_DIR, "bills.json");
 const FOLLOWUPS_FILE = path.join(DATA_DIR, "followups.json");
 const TELEGRAM_FILE = path.join(DATA_DIR, "telegram.json");
+const SCHEDULE_FILE = path.join(DATA_DIR, "schedule.json");
 
 async function ensureDataDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -421,4 +423,20 @@ export function toPublicTelegramState(cfg: TelegramBotConfig): TelegramPublicSta
     chatId: cfg.chatId,
     botUsername: cfg.botUsername,
   };
+}
+
+export async function getScheduleDb(): Promise<ScheduleDatabase> {
+  const existing = await readJsonFile<ScheduleDatabase>(SCHEDULE_FILE);
+  if (existing && Array.isArray(existing.blocks)) {
+    return existing;
+  }
+  const now = new Date().toISOString();
+  return {
+    blocks: [],
+    updatedAt: now,
+  };
+}
+
+export async function saveScheduleDb(db: ScheduleDatabase): Promise<void> {
+  await writeJsonFile(SCHEDULE_FILE, db);
 }

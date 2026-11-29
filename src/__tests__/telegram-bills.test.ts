@@ -6,6 +6,7 @@ import type {
   InterDatabase,
   McpDatabase,
   MemRoomsDatabase,
+  ScheduleDatabase,
   TelegramBotConfig,
 } from "@/types/synapse";
 
@@ -14,6 +15,8 @@ let mockMemRoomsDb: MemRoomsDatabase;
 let mockBills: BillRecord[];
 let mockFollowups: FollowupDraft[];
 let mockTelegram: TelegramBotConfig;
+let mockScheduleDb: ScheduleDatabase;
+let mockInterDb: InterDatabase;
 
 const sendGmailReplyMock = vi.fn(async (...args: [unknown]) => {
   void args;
@@ -22,6 +25,7 @@ const sendGmailReplyMock = vi.fn(async (...args: [unknown]) => {
 
 vi.mock("@/lib/llm", () => ({
   callLLMJson: vi.fn(async () => null),
+  callLLMText: vi.fn(async () => null),
 }));
 
 vi.mock("@/lib/calendar", () => ({
@@ -59,18 +63,35 @@ vi.mock("@/lib/store", () => ({
     mockMemRoomsDb = next;
   }),
   getMcpDb: vi.fn(async (): Promise<McpDatabase> => ({ servers: [] })),
-  getInterDb: vi.fn(
-    async (): Promise<InterDatabase> => ({
-      pairingCode: "SYN-000000",
-      device: null,
-      commands: [],
-      voiceSessions: [],
-    })
-  ),
+  getInterDb: vi.fn(async (): Promise<InterDatabase> => mockInterDb),
+  saveInterDb: vi.fn(async (next: InterDatabase) => {
+    mockInterDb = next;
+  }),
   getGmailTokens: vi.fn(async () => null),
+  getAgentThreads: vi.fn(async () => [
+    {
+      id: "thread-1",
+      title: "Main",
+      updatedAt: "2026-11-29T00:00:00.000Z",
+      messages: [],
+    },
+  ]),
+  saveAgentThreads: vi.fn(async () => {}),
+  getSynapseConfig: vi.fn(async () => ({
+    provider: "local",
+    geminiModel: "gemini-3.8-flash",
+    openaiModel: "gpt-4o-mini",
+    ollamaBaseUrl: "http://127.0.0.1:11434",
+    ollamaModel: "llama3.2",
+    googleRedirectUri: "http://localhost:3000/api/gmail/callback",
+  })),
   getBillsDb: vi.fn(async () => mockBills),
   saveBillsDb: vi.fn(async (next: BillRecord[]) => {
     mockBills = next;
+  }),
+  getScheduleDb: vi.fn(async () => mockScheduleDb),
+  saveScheduleDb: vi.fn(async (next: ScheduleDatabase) => {
+    mockScheduleDb = next;
   }),
   getFollowupsDb: vi.fn(async () => mockFollowups),
   saveFollowupsDb: vi.fn(async (next: FollowupDraft[]) => {
@@ -90,6 +111,7 @@ vi.mock("@/lib/store", () => ({
 
 import { processIncomingEvent } from "@/lib/autopilot";
 import { handleTelegramUpdate, resolveApprovalAction } from "@/lib/telegram";
+import { handleTelegramAutonomousMessage } from "@/lib/telegram-agent";
 
 describe("Bills, follow-up drafts & Telegram approval bot", () => {
   const originalFetch = globalThis.fetch;
@@ -99,6 +121,21 @@ describe("Bills, follow-up drafts & Telegram approval bot", () => {
     mockMemRoomsDb = { rooms: [], shards: [], ingestedIds: [] };
     mockBills = [];
     mockFollowups = [];
+    mockScheduleDb = { blocks: [], updatedAt: "2026-11-29T00:00:00.000Z" };
+    mockInterDb = {
+      pairingCode: "SYN-000000",
+      device: {
+        deviceId: "dev-1",
+        deviceName: "Student-PC",
+        platform: "windows",
+        deviceToken: "tok-1",
+        enabledSkills: ["run_shell", "clipboard_write"],
+        pairedAt: new Date().toISOString(),
+        lastHeartbeatAt: new Date().toISOString(),
+      },
+      commands: [],
+      voiceSessions: [],
+    };
     mockTelegram = {
       botToken: "123456:TEST_BOT_TOKEN",
       chatId: "99887766",
@@ -217,5 +254,54 @@ describe("Bills, follow-up drafts & Telegram approval bot", () => {
     });
     expect(res.ok).toBe(true);
     expect(mockBills[0].status).toBe("paid");
+
+    const testPreviewRes = await resolveApprovalAction({
+      action: "approve",
+      kind: "bill",
+      id: "test-preview",
+    });
+    expect(testPreviewRes.ok).toBe(true);
+    expect(testPreviewRes.message).toContain("Test approval confirmed");
+  });
+
+  it("handles Telegram user message ('hey my class test is coming soon'), saves to MemRooms, runs AI, and replies on Telegram", async () => {
+    const sentPayloads: { chat_id?: string; text?: string }[] = [];
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.body) {
+        sentPayloads.push(JSON.parse(String(init.body)) as { chat_id?: string; text?: string });
+      }
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 901 } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const outcome = await handleTelegramUpdate(
+      {
+        update_id: 505,
+        message: {
+          message_id: 12,
+          chat: { id: 99887766, first_name: "Miraj" },
+          from: { first_name: "Miraj" },
+          text: "hey my class test is coming soon",
+        },
+      },
+      async (tgInput) => {
+        const res = await handleTelegramAutonomousMessage(tgInput);
+        return res.replyText;
+      }
+    );
+
+    expect(outcome.handled).toBe(true);
+    expect(mockMemRoomsDb.shards.length).toBeGreaterThan(0);
+    expect(mockScheduleDb.blocks.length).toBeGreaterThan(0);
+    expect(mockScheduleDb.blocks[0].title).toContain("Class Test");
+    expect(mockScheduleDb.blocks[0].autoAdjusted).toBe(true);
+    expect(mockInterDb.commands.some((c) => c.skill === "run_shell")).toBe(true);
+    expect(mockAutopilotDb.logs.length).toBeGreaterThan(0);
+    expect(sentPayloads.length).toBeGreaterThan(0);
+    const botReply = sentPayloads[sentPayloads.length - 1].text ?? "";
+    expect(botReply).toContain("Study Notes & Total Plan");
+    expect(botReply).toContain("Autonomous tasks:");
   });
 });

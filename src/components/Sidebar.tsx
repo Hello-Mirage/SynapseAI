@@ -58,6 +58,7 @@ export function Sidebar({
       label: "Autopilot",
       badge: autopilotEnabled ? "ON" : undefined,
     },
+    { id: "schedule", label: "Schedule" },
     {
       id: "memrooms",
       label: "Memory",
@@ -78,6 +79,7 @@ export function Sidebar({
             ? "Google on"
             : undefined,
     },
+    { id: "sandbox", label: "Sandbox", badge: "Arena" },
     { id: "settings", label: "Settings" },
   ];
 

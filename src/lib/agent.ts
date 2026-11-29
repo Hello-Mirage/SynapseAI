@@ -25,7 +25,7 @@ import {
   MemRoomTrace,
 } from "@/types/synapse";
 
-async function waitForInterCommandResult(
+export async function waitForInterCommandResult(
   commandId: string,
   timeoutMs = 2000
 ): Promise<InterCommand | null> {

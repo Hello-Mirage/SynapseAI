@@ -26,8 +26,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
-      <body className="antialiased selection:bg-[#E6DCC8] selection:text-ink">
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${inter.variable}`}
+      suppressHydrationWarning
+    >
+      <body
+        className="antialiased selection:bg-[#E6DCC8] selection:text-ink"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>
