@@ -38,7 +38,7 @@ export interface ModuleAsset {
 export interface AutomationModule {
   id: string;
   title: string;
-  triggerSource: "gmail" | "whatsapp" | "telegram" | "webhook" | "agent" | "manual";
+  triggerSource: "gmail" | "whatsapp" | "telegram" | "webhook" | "agent" | "voice" | "manual";
   status: "completed" | "awaiting_approval" | "blocked" | "partial";
   inputSummary: string;
   report: string;

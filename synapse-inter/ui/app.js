@@ -62,6 +62,7 @@ let silenceSinceMs = 0;
 let chunkStartedMs = 0;
 let speechRecognition = null;
 let latestClientSpeech = "";
+let latestInterimSpeech = "";
 let accumulatedTranscript = [];
 
 const SILENCE_RMS_THRESHOLD = 0.018;
@@ -240,7 +241,7 @@ function encodeWavBase64(chunks, sampleRate) {
 async function flushVoiceChunk(isFinal) {
   const buffersToSend = pcmBuffers;
   const spoken = hasSpeechInChunk;
-  const clientText = latestClientSpeech.trim();
+  const clientText = (latestClientSpeech || latestInterimSpeech).trim();
   const durationMs = Math.max(0, Date.now() - chunkStartedMs);
 
   pcmBuffers = [];
@@ -248,6 +249,7 @@ async function flushVoiceChunk(isFinal) {
   silenceSinceMs = 0;
   chunkStartedMs = Date.now();
   latestClientSpeech = "";
+  latestInterimSpeech = "";
 
   if (!spoken && !isFinal && !clientText) {
     return;
@@ -292,7 +294,7 @@ async function flushVoiceChunk(isFinal) {
       listenerReply.classList.remove("hidden");
     }
     if (isFinal) {
-      vadStatus.textContent = "Sent to Synapse — new conversation created.";
+      vadStatus.textContent = "Sent to Synapse — new module & conversation created.";
       stopListenerBtn.textContent = "Close";
       openListenerBtn.textContent = "Start Voice Listener";
     } else {
@@ -320,6 +322,7 @@ async function startListening() {
   liveTranscript.textContent = "Listening for speech...";
   accumulatedTranscript = [];
   latestClientSpeech = "";
+  latestInterimSpeech = "";
   pcmBuffers = [];
   hasSpeechInChunk = false;
   silenceSinceMs = 0;
@@ -379,9 +382,13 @@ async function startListening() {
           const text = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
             latestClientSpeech = `${latestClientSpeech} ${text}`.trim();
+            latestInterimSpeech = "";
           } else {
             interim += text;
           }
+        }
+        if (interim.trim()) {
+          latestInterimSpeech = interim.trim();
         }
         const preview = [...accumulatedTranscript, latestClientSpeech, interim]
           .filter(Boolean)

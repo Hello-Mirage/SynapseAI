@@ -226,7 +226,9 @@ export async function transcribeAudioChunk(params: {
             candidates?: { content?: { parts?: { text?: string }[] } }[];
           };
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-          return { transcript: text, providerUsed: "gemini-audio" };
+          if (text) {
+            return { transcript: text, providerUsed: "gemini-audio" };
+          }
         }
         if (res.status !== 404 && res.status !== 400) {
           return null;
@@ -255,8 +257,10 @@ export async function transcribeAudioChunk(params: {
 
     if (!res.ok) return null;
     const data = (await res.json()) as { text?: string };
+    const text = data.text?.trim() ?? "";
+    if (!text) return null;
     return {
-      transcript: data.text?.trim() ?? "",
+      transcript: text,
       providerUsed: "openai-whisper",
     };
   };

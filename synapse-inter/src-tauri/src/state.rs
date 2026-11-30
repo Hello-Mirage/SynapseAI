@@ -71,10 +71,14 @@ pub struct InterRuntime {
 
 impl InterRuntime {
     pub fn load(config_path: PathBuf) -> Self {
-        let config = fs::read_to_string(&config_path)
+        let mut config = fs::read_to_string(&config_path)
             .ok()
             .and_then(|raw| serde_json::from_str::<PersistedConfig>(&raw).ok())
             .unwrap_or_default();
+
+        if config.server_url.trim().is_empty() {
+            config.server_url = "http://localhost:3000".to_string();
+        }
 
         let connected = config.device_token.is_some();
         Self {

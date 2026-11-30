@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
 import { InterPublicState, InterSkillName } from "@/types/synapse";
 
 interface InterPanelProps {
@@ -87,15 +88,25 @@ export function InterPanel({ state, onRefresh, onAction }: InterPanelProps) {
               and can do things for you.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                state.connected ? "bg-ink" : "bg-quiet"
-              }`}
-            />
-            <span className={state.connected ? "text-ink" : "text-quiet"}>
-              {state.connected ? "Connected" : "Not connected"}
-            </span>
+          <div className="flex items-center gap-3">
+            <a
+              href="/api/inter/download"
+              download="synapse-inter.exe"
+              className="inline-flex items-center gap-1.5 rounded-[7px] border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Synapse Inter
+            </a>
+            <div className="flex items-center gap-2 text-xs">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  state.connected ? "bg-ink" : "bg-quiet"
+                }`}
+              />
+              <span className={state.connected ? "text-ink" : "text-quiet"}>
+                {state.connected ? "Connected" : "Not connected"}
+              </span>
+            </div>
           </div>
         </header>
 
@@ -170,10 +181,18 @@ export function InterPanel({ state, onRefresh, onAction }: InterPanelProps) {
           ) : (
             <ol className="mt-5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-quiet">
               <li>
-                Open <code className="font-mono text-ink">synapse-inter</code> on
-                your computer.
+                Click <span className="text-ink">Download Synapse Inter</span>{" "}
+                above and run{" "}
+                <code className="font-mono text-ink">synapse-inter.exe</code>{" "}
+                from anywhere (e.g. your Downloads folder).
               </li>
-              <li>Enter your Synapse URL and this pairing code.</li>
+              <li>
+                Keep the server URL as{" "}
+                <code className="font-mono text-ink">
+                  http://localhost:3000
+                </code>{" "}
+                and enter this pairing code.
+              </li>
               <li>
                 Click <span className="text-ink">Connect</span>. Skills stay
                 locked until connected.
